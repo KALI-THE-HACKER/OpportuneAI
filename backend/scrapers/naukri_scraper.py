@@ -114,61 +114,6 @@ def _parse_jobs_from_html(html: str) -> list[dict]:
     return jobs
 
 
-def _init_browser_driver(headless: bool = True):
-    """
-    Initialize a headless Chrome browser driver with stealth anti-detection flags.
-
-    Prefers Selenium Chrome with modern headless flags and CDP script injection,
-    with an automatic fallback to undetected-chromedriver if needed.
-    """
-    try:
-        from selenium import webdriver
-        from selenium.webdriver.chrome.options import Options
-
-        options = Options()
-        if headless:
-            options.add_argument("--headless=new")
-        options.add_argument("--no-sandbox")
-        options.add_argument("--disable-dev-shm-usage")
-        options.add_argument("--disable-gpu")
-        options.add_argument("--window-size=1440,900")
-        options.add_argument(
-            "--user-agent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36"
-        )
-        options.add_argument("--disable-blink-features=AutomationControlled")
-        options.add_experimental_option("excludeSwitches", ["enable-automation"])
-        options.add_experimental_option("useAutomationExtension", False)
-
-        driver = webdriver.Chrome(options=options)
-        driver.execute_cdp_cmd(
-            "Page.addScriptToEvaluateOnNewDocument",
-            {
-                "source": """
-                    Object.defineProperty(navigator, 'webdriver', {
-                        get: () => undefined
-                    });
-                """
-            },
-        )
-        return driver
-    except Exception as e:
-        logger.warning(
-            f"[Naukri] Standard Selenium launch encountered '{e}', attempting undetected-chromedriver fallback..."
-        )
-        try:
-            import undetected_chromedriver as uc
-
-            uc_options = uc.ChromeOptions()
-            uc_options.add_argument("--no-sandbox")
-            uc_options.add_argument("--window-size=1440,900")
-            if headless:
-                uc_options.add_argument("--headless=new")
-            return uc.Chrome(options=uc_options, headless=headless)
-        except Exception as uc_err:
-            logger.error(f"[Naukri] All browser drivers failed: {uc_err}")
-            raise
-
-
 def _is_cancelled(provider: str = "naukri") -> bool:
     try:
         from workers.connection import redis_connection
@@ -181,10 +126,8 @@ def _is_cancelled(provider: str = "naukri") -> bool:
 def _scrape_live(
     role: str, location: Optional[str] = None, headless: bool = True
 ) -> list[dict]:
-    """Open Naukri in headless Chrome via stealth browser driver."""
-    from selenium.webdriver.common.by import By
-    from selenium.webdriver.support import expected_conditions as EC
-    from selenium.webdriver.support.ui import WebDriverWait
+    """Open Naukri in Obscura headless stealth browser via CDP."""
+    from scrapers.obscura_browser import obscura_session
 
     # Fix SSL cert issue on macOS
     try:
@@ -195,91 +138,88 @@ def _scrape_live(
         pass
 
     all_jobs: list[dict] = []
-    driver = None
     try:
         logger.info(
-            f"[Naukri] [BROWSER] Launching Chrome browser (headless={headless})..."
+            f"[Naukri] [BROWSER] Launching Obscura browser (headless={headless})..."
         )
         log_dev(
             "NAUKRI_BROWSER_LAUNCH",
             {"role": role, "location": location, "headless": headless},
             logger_name="ingestion",
         )
-        driver = _init_browser_driver(headless=headless)
 
-        for pg in range(1, MAX_PAGES + 1):
-            if _is_cancelled("naukri"):
+        with obscura_session() as (_browser, _context, page):
+            for pg in range(1, MAX_PAGES + 1):
+                if _is_cancelled("naukri"):
+                    logger.info(
+                        "[Naukri] [CANCELLED] Scraper cancellation signal received. Halting crawl."
+                    )
+                    break
+
+                url = _build_search_url(role, location, pg)
+                logger.info(f"[Naukri] [FETCHING] Page {pg}/{MAX_PAGES} → {url}")
+
+                page.goto(url, wait_until="domcontentloaded", timeout=25000)
+
+                if _is_cancelled("naukri"):
+                    logger.info(
+                        "[Naukri] [CANCELLED] Scraper cancellation signal received. Halting crawl."
+                    )
+                    break
+
+                rendered_html = page.content()
+                page_snippet = rendered_html[:800]
+                if any(
+                    t in page_snippet
+                    for t in ["Access Denied", "Cloudflare", "Security Challenge"]
+                ):
+                    err_msg = f"Access Denied / Cloudflare block encountered on {url}"
+                    logger.error(f"[Naukri] [ERROR:ANTI_BOT_BLOCKED] {err_msg}")
+                    log_dev_error(
+                        "NAUKRI_ANTI_BOT_BLOCKED",
+                        err_msg,
+                        context={
+                            "page": pg,
+                            "url": url,
+                            "html_snippet": page_snippet[:300],
+                        },
+                        logger_name="ingestion",
+                    )
+                    break
+
+                # Wait for the job-list container to render
+                try:
+                    page.wait_for_selector("#listContainer", timeout=15000)
+                    time.sleep(3)
+                    rendered_html = page.content()
+                except Exception as e:
+                    logger.warning(
+                        f"[Naukri] [TIMEOUT] Job container '#listContainer' did not appear on page {pg} within 15s: {e}"
+                    )
+                    log_dev(
+                        "NAUKRI_CONTAINER_WAIT_TIMEOUT",
+                        {"page": pg, "url": url, "warning": str(e)},
+                        logger_name="ingestion",
+                    )
+
+                page_jobs = _parse_jobs_from_html(rendered_html)
                 logger.info(
-                    "[Naukri] [CANCELLED] Scraper cancellation signal received. Halting crawl."
+                    f"[Naukri] [PARSED] Page {pg}: Successfully parsed {len(page_jobs)} jobs"
                 )
-                break
+                all_jobs.extend(page_jobs)
 
-            url = _build_search_url(role, location, pg)
-            logger.info(f"[Naukri] [FETCHING] Page {pg}/{MAX_PAGES} → {url}")
+                if not page_jobs:
+                    logger.info(
+                        f"[Naukri] No jobs found on page {pg}, terminating pagination."
+                    )
+                    break
 
-            driver.get(url)
-
-            if _is_cancelled("naukri"):
-                logger.info(
-                    "[Naukri] [CANCELLED] Scraper cancellation signal received. Halting crawl."
-                )
-                break
-
-            # Check for access denied
-            page_snippet = driver.page_source[:800]
-            if any(
-                t in page_snippet
-                for t in ["Access Denied", "Cloudflare", "Security Challenge"]
-            ):
-                err_msg = f"Access Denied / Cloudflare block encountered on {url}"
-                logger.error(f"[Naukri] [ERROR:ANTI_BOT_BLOCKED] {err_msg}")
-                log_dev_error(
-                    "NAUKRI_ANTI_BOT_BLOCKED",
-                    err_msg,
-                    context={
-                        "page": pg,
-                        "url": url,
-                        "html_snippet": page_snippet[:300],
-                    },
-                    logger_name="ingestion",
-                )
-                break
-
-            # Wait for the job-list container to render
-            try:
-                WebDriverWait(driver, 15).until(
-                    EC.presence_of_element_located((By.ID, "listContainer"))
-                )
-                time.sleep(3)
-            except Exception as e:
-                logger.warning(
-                    f"[Naukri] [TIMEOUT] Job container '#listContainer' did not appear on page {pg} within 15s: {e}"
-                )
-                log_dev(
-                    "NAUKRI_CONTAINER_WAIT_TIMEOUT",
-                    {"page": pg, "url": url, "warning": str(e)},
-                    logger_name="ingestion",
-                )
-
-            rendered_html = driver.page_source
-            page_jobs = _parse_jobs_from_html(rendered_html)
-            logger.info(
-                f"[Naukri] [PARSED] Page {pg}: Successfully parsed {len(page_jobs)} jobs"
-            )
-            all_jobs.extend(page_jobs)
-
-            if not page_jobs:
-                logger.info(
-                    f"[Naukri] No jobs found on page {pg}, terminating pagination."
-                )
-                break
-
-            if pg < MAX_PAGES:
-                time.sleep(DELAY_BETWEEN_PAGES)
+                if pg < MAX_PAGES:
+                    time.sleep(DELAY_BETWEEN_PAGES)
 
     except Exception as exc:
         logger.error(
-            f"[Naukri] [ERROR:BROWSER_CRASH] undetected-chromedriver execution error: {exc}",
+            f"[Naukri] [ERROR:BROWSER_CRASH] Obscura browser execution error: {exc}",
             exc_info=True,
         )
         log_dev_error(
@@ -289,12 +229,6 @@ def _scrape_live(
             logger_name="ingestion",
         )
         raise
-    finally:
-        if driver:
-            try:
-                driver.quit()
-            except Exception:
-                pass
 
     logger.info(
         f"[Naukri] [SUCCESS] Scraped total of {len(all_jobs)} jobs from Naukri across {MAX_PAGES} pages."

@@ -6,7 +6,6 @@ pydantic-settings==2.16.4
 linkedin-jobs-scraper==10.0.3
 firecrawl-py==4.62.0
 beautifulsoup4==4.15.0
-undetected-chromedriver==3.5.5
 setuptools==84.2.1
 sqlalchemy==2.1.10
 asyncpg==0.32.0
