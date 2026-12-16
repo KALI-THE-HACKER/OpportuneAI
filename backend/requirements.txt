@@ -1,4 +1,4 @@
-fastapi[standard]==0.168.1
+fastapi==0.168.1
 uvicorn[standard]==0.57.0
 python-dotenv==1.2.4
 pydantic==2.14.4
@@ -7,10 +7,10 @@ linkedin-jobs-scraper==10.0.3
 firecrawl-py==4.62.0
 beautifulsoup4==4.15.0
 setuptools==84.2.1
-sqlalchemy==2.1.10
+sqlalchemy[asyncio]==2.1.10
 asyncpg==0.32.0
 alembic==1.20.1
-psycopg2==2.9.13
+psycopg[binary]
 pytest==9.2.0
 redis==8.2.1
 rq==3.1.0
