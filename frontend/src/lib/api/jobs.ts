@@ -273,6 +273,7 @@ export const jobsApi = {
     jobId: string,
     contactName?: string | null,
     contactRole?: string | null,
+    customInfo?: string | null,
   ): Promise<{ subject: string; body: string }> {
     return apiCall<{ subject: string; body: string }>("/api/outreach/generate", {
       method: "POST",
@@ -280,6 +281,7 @@ export const jobsApi = {
         job_id: jobId,
         contact_name: contactName || undefined,
         contact_role: contactRole || undefined,
+        custom_info: customInfo?.trim() || undefined,
       }),
     });
   },
