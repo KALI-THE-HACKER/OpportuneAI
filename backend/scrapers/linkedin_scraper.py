@@ -4,9 +4,7 @@ from linkedin_jobs_scraper import LinkedinScraper
 from linkedin_jobs_scraper.events import EventData, Events
 from linkedin_jobs_scraper.filters import (
     ExperienceLevelFilters,
-    IndustryFilters,
     OnSiteOrRemoteFilters,
-    RelevanceFilters,
     TimeFilters,
     TypeFilters,
 )
@@ -31,7 +29,7 @@ def scrape_linkedin_jobs(
     if job_type is None:
         job_type = [TypeFilters.INTERNSHIP]
     if experience_level is None:
-        experience_level = [ExperienceLevelFilters.INTERNSHIP]
+        experience_level = [ExperienceLevelFilters.ENTRY_LEVEL]
 
     jobs_data = []
     errors = []
@@ -118,10 +116,7 @@ def scrape_linkedin_jobs(
     # Initialize scraper
     try:
         scraper = LinkedinScraper(
-            chrome_executable_path=None,
-            chrome_binary_location=None,
             headless=headless,
-            max_workers=1,
             slow_mo=2,
         )
     except Exception as e:
@@ -151,7 +146,6 @@ def scrape_linkedin_jobs(
             skip_promoted_jobs=True,
             limit=limit,
             filters=QueryFilters(
-                relevance=RelevanceFilters.RECENT,
                 time=TimeFilters.MONTH,
                 type=job_type,
                 on_site_or_remote=[
@@ -160,11 +154,6 @@ def scrape_linkedin_jobs(
                     OnSiteOrRemoteFilters.ON_SITE,
                 ],
                 experience=experience_level,
-                industry=[
-                    IndustryFilters.SOFTWARE_DEVELOPMENT,
-                    IndustryFilters.IT_SERVICES,
-                    IndustryFilters.TECHNOLOGY_INTERNET,
-                ],
             ),
         ),
     )
