@@ -19,16 +19,24 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     && rm -rf /var/lib/apt/lists/*
 
-# Create dedicated virtual environment
-RUN python -m venv /opt/venv
-ENV PATH="/opt/venv/bin:$PATH"
+# Install uv binary from official image
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
-# Install wheel and pip upgrades first
-RUN pip install --no-cache-dir --upgrade pip setuptools wheel
+# Create dedicated virtual environment
+RUN uv venv /opt/venv
+ENV VIRTUAL_ENV=/opt/venv \
+    PATH="/opt/venv/bin:$PATH"
 
 # Install dependencies from requirements.txt
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN uv pip install --no-cache -r requirements.txt
+
+# Install Obscura (stealth build) headless browser binary
+ARG TARGETARCH
+RUN OBSCURA_ARCH=$([ "$TARGETARCH" = "arm64" ] && echo "aarch64" || echo "x86_64") && \
+    curl -fsSL "https://github.com/h4ckf0r0day/obscura/releases/latest/download/obscura-${OBSCURA_ARCH}-linux-stealth.tar.gz" \
+    | tar -xz -C /usr/local/bin && \
+    chmod +x /usr/local/bin/obscura*
 
 
 # ==============================================================================
@@ -47,18 +55,16 @@ WORKDIR /app
 # Install runtime system dependencies:
 # - libpq5 for PostgreSQL asyncpg/psycopg2 native client bindings
 # - curl for Docker HEALTHCHECK
-# - chromium & chromium-driver for headless Selenium scraping jobs
+# - ca-certificates for TLS connections
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libpq5 \
     curl \
     ca-certificates \
-    chromium \
-    chromium-driver \
-    fonts-liberation \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy pre-built virtual environment from builder stage
+# Copy pre-built virtual environment and Obscura headless browser from builder stage
 COPY --from=builder /opt/venv /opt/venv
+COPY --from=builder /usr/local/bin/obscura* /usr/local/bin/
 
 # Create an unprivileged system user and group for security
 RUN groupadd --system --gid 10001 opportune && \
