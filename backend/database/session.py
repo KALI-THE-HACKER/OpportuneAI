@@ -19,13 +19,8 @@ if (
     connect_args["statement_cache_size"] = 0
 
 is_testing = "pytest" in sys.modules or os.getenv("TESTING") == "1"
-is_pooler = (
-    "supabase" in settings.database_url
-    or ":6543" in settings.database_url
-    or "pooler" in settings.database_url
-)
 
-if is_testing or is_pooler:
+if is_testing:
     engine = create_async_engine(
         settings.database_url,
         echo=False,
