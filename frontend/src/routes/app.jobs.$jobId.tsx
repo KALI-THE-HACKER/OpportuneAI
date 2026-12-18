@@ -18,9 +18,12 @@ import {
   Copy,
   Check,
   User,
+  Users,
+  RefreshCw,
 } from "lucide-react";
 
 import { jobsApi, recordEvent } from "@/lib/api";
+import type { CompanyContact, Job } from "@/lib/mock/jobs";
 import { LoadingState, ErrorState, EmptyState } from "@/components/shared/state-views";
 import { MatchBadge } from "@/components/shared/job-card";
 import { formatSalary, timeAgo } from "@/lib/format";
@@ -36,6 +39,7 @@ function JobDetailPage() {
   const qc = useQueryClient();
   const viewedRef = useRef(false);
   const startTimeRef = useRef<number>(Date.now());
+  const [selectedContact, setSelectedContact] = useState<CompanyContact | null>(null);
 
   function handleGoBack() {
     if (typeof window !== "undefined" && window.history.length > 1) {
@@ -338,8 +342,24 @@ function JobDetailPage() {
             </button>
           </div>
 
+          {/* Founders & Recruiting Contacts — available for every job */}
+          <CompanyContactsCard
+            job={job}
+            selectedContact={selectedContact}
+            onSelectContact={setSelectedContact}
+            onContactsUpdated={(contacts) => {
+              qc.setQueryData<Job | undefined>(["job", jobId], (prev) =>
+                prev ? { ...prev, contacts } : prev,
+              );
+              const firstWithEmail = contacts.find((c) => c.email) ?? contacts[0] ?? null;
+              if (firstWithEmail) {
+                setSelectedContact(firstWithEmail);
+              }
+            }}
+          />
+
           {/* Custom Email Generator — available for every job */}
-          <CustomEmailCard job={job} />
+          <CustomEmailCard job={job} selectedContact={selectedContact} />
 
           {/* AI Insight card */}
           <div className="p-5 bg-card border border-border rounded-xl shadow-card space-y-4">
@@ -410,8 +430,229 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
+/** Card displaying discovered Founders & HR/Recruiting contacts for outreach. */
+function CompanyContactsCard({
+  job,
+  selectedContact,
+  onSelectContact,
+  onContactsUpdated,
+}: {
+  job: Job;
+  selectedContact: CompanyContact | null;
+  onSelectContact: (contact: CompanyContact) => void;
+  onContactsUpdated: (contacts: CompanyContact[]) => void;
+}) {
+  const [isDiscovering, setIsDiscovering] = useState(false);
+  const [discoverError, setDiscoverError] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<number | null>(null);
+
+  const contacts: CompanyContact[] =
+    job.contacts && job.contacts.length > 0
+      ? job.contacts
+      : job.contactEmail || job.contactName
+        ? [
+            {
+              id: 0,
+              name: job.contactName,
+              role: job.contactRole,
+              email: job.contactEmail,
+              category: "general",
+              source: "web_search",
+              verificationStatus: "unverified",
+              isPrimary: true,
+              confidence: 0.7,
+            },
+          ]
+        : [];
+
+  const activeContact =
+    selectedContact ?? contacts.find((c) => c.email) ?? contacts[0] ?? null;
+
+  async function handleDiscover(forceRefresh = false) {
+    setIsDiscovering(true);
+    setDiscoverError(null);
+    try {
+      const discovered = await jobsApi.discoverContacts(job.id, forceRefresh);
+      onContactsUpdated(discovered);
+    } catch {
+      setDiscoverError("Could not find contacts right now. Please try again.");
+    } finally {
+      setIsDiscovering(false);
+    }
+  }
+
+  function copyContactEmail(contact: CompanyContact) {
+    if (!contact.email) return;
+    void navigator.clipboard.writeText(contact.email).then(() => {
+      setCopiedId(contact.id);
+      setTimeout(() => setCopiedId(null), 2000);
+    });
+  }
+
+  function categoryLabel(category: string) {
+    if (category === "founder") return "Founder";
+    if (category === "hr") return "HR";
+    if (category === "recruiter") return "Recruiter";
+    return "Team";
+  }
+
+  function selectAndFocusComposer(contact: CompanyContact) {
+    onSelectContact(contact);
+    const el = document.getElementById("custom-email-card");
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+    const input = document.getElementById("input-custom-email-info");
+    if (input instanceof HTMLTextAreaElement) {
+      input.focus();
+    }
+  }
+
+  return (
+    <div className="p-5 bg-card border border-border rounded-xl shadow-card space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <div className="size-7 grid place-items-center rounded-lg bg-accent/10 border border-accent/20">
+            <Users className="size-3.5 text-accent" />
+          </div>
+          <h3 className="text-sm font-semibold">Founders &amp; Recruiting</h3>
+        </div>
+        {contacts.length > 0 && (
+          <button
+            type="button"
+            onClick={() => handleDiscover(true)}
+            disabled={isDiscovering}
+            title="Refresh contacts"
+            className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw className={`size-3 ${isDiscovering ? "animate-spin" : ""}`} />
+            Refresh
+          </button>
+        )}
+      </div>
+
+      {discoverError && <p className="text-xs text-destructive">{discoverError}</p>}
+
+      {contacts.length === 0 ? (
+        <div className="space-y-2.5">
+          <p className="text-xs text-muted-foreground leading-relaxed">
+            Discover founder, HR, and recruiter emails at {job.company} for direct outreach.
+          </p>
+          <button
+            id="btn-discover-contacts"
+            type="button"
+            onClick={() => handleDiscover(false)}
+            disabled={isDiscovering}
+            className="w-full h-9 inline-flex items-center justify-center gap-2 rounded-lg bg-accent/10 hover:bg-accent/20 text-accent text-xs font-semibold border border-accent/30 transition-all duration-150 cursor-pointer disabled:opacity-50"
+          >
+            {isDiscovering ? (
+              <>
+                <Loader2 className="size-3.5 animate-spin" />
+                Searching Founders &amp; HR…
+              </>
+            ) : (
+              <>
+                <Users className="size-3.5" />
+                Find Founders &amp; HR Emails
+              </>
+            )}
+          </button>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {contacts.map((contact) => {
+            const isSelected = activeContact?.id === contact.id && activeContact?.email === contact.email;
+            const displayName = contact.name || contact.role || "Hiring Contact";
+            return (
+              <div
+                key={`${contact.id}-${contact.email ?? contact.name ?? "contact"}`}
+                role="button"
+                tabIndex={0}
+                onClick={() => selectAndFocusComposer(contact)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    selectAndFocusComposer(contact);
+                  }
+                }}
+                className={`p-2.5 rounded-lg border transition-colors cursor-pointer ${
+                  isSelected
+                    ? "bg-accent/10 border-accent/40"
+                    : "bg-surface border-border hover:border-foreground/20"
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-xs font-semibold text-foreground truncate">
+                        {displayName}
+                      </span>
+                      <span className="px-1.5 py-0.5 text-[10px] font-medium rounded-full bg-accent/10 text-accent border border-accent/20">
+                        {categoryLabel(contact.category)}
+                      </span>
+                      {contact.verificationStatus === "verified_mx" && (
+                        <span className="px-1.5 py-0.5 text-[10px] font-medium rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                          MX Verified
+                        </span>
+                      )}
+                    </div>
+                    {contact.role && contact.name && (
+                      <p className="text-[11px] text-muted-foreground truncate mt-0.5">
+                        {contact.role}
+                      </p>
+                    )}
+                    {contact.email ? (
+                      <div className="flex items-center gap-1.5 mt-1">
+                        <a
+                          href={`mailto:${contact.email}?subject=${encodeURIComponent(`Application for ${job.title} at ${job.company}`)}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="text-[11px] text-accent hover:underline truncate flex-1 font-mono"
+                        >
+                          {contact.email}
+                        </a>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            copyContactEmail(contact);
+                          }}
+                          className="shrink-0 p-0.5 rounded hover:bg-accent/10 transition-colors cursor-pointer"
+                          title="Copy email"
+                        >
+                          {copiedId === contact.id ? (
+                            <Check className="size-3 text-emerald-500" />
+                          ) : (
+                            <Copy className="size-3 text-muted-foreground" />
+                          )}
+                        </button>
+                      </div>
+                    ) : (
+                      <p className="text-[11px] text-muted-foreground italic mt-1">
+                        No email found
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+          <p className="text-[10px] text-muted-foreground text-center pt-0.5">
+            Click a contact to target your custom outreach email
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** Custom email generator card available for every job. */
-function CustomEmailCard({ job }: { job: import("@/lib/mock/jobs").Job }) {
+function CustomEmailCard({
+  job,
+  selectedContact,
+}: {
+  job: Job;
+  selectedContact?: CompanyContact | null;
+}) {
   const [customInfo, setCustomInfo] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -420,9 +661,12 @@ function CustomEmailCard({ job }: { job: import("@/lib/mock/jobs").Job }) {
   const [copied, setCopied] = useState(false);
 
   const hasGenerated = generatedSubject !== null && generatedBody !== null;
+  const targetEmail = selectedContact?.email ?? job.contactEmail ?? "";
+  const targetName = selectedContact?.name ?? job.contactName;
+  const targetRole = selectedContact?.role ?? job.contactRole;
 
   const gmailHref = hasGenerated
-    ? `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(job.contactEmail ?? "")}&su=${encodeURIComponent(generatedSubject)}&body=${encodeURIComponent(generatedBody)}`
+    ? `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(targetEmail)}&su=${encodeURIComponent(generatedSubject)}&body=${encodeURIComponent(generatedBody)}`
     : "#";
 
   async function handleGenerateEmail() {
@@ -431,8 +675,8 @@ function CustomEmailCard({ job }: { job: import("@/lib/mock/jobs").Job }) {
     try {
       const res = await jobsApi.generateOutreach(
         job.id,
-        job.contactName,
-        job.contactRole,
+        targetName,
+        targetRole,
         customInfo,
       );
       setGeneratedSubject(res.subject);
@@ -454,7 +698,7 @@ function CustomEmailCard({ job }: { job: import("@/lib/mock/jobs").Job }) {
   }
 
   return (
-    <div className="p-5 bg-card border border-border rounded-xl shadow-card space-y-3">
+    <div id="custom-email-card" className="p-5 bg-card border border-border rounded-xl shadow-card space-y-3">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <div className="size-7 grid place-items-center rounded-lg bg-accent/10 border border-accent/20">
@@ -473,6 +717,16 @@ function CustomEmailCard({ job }: { job: import("@/lib/mock/jobs").Job }) {
           </button>
         )}
       </div>
+
+      {(targetName || targetEmail) && (
+        <div className="px-2.5 py-1.5 rounded-lg bg-surface border border-border text-[11px] text-muted-foreground flex items-center gap-1.5 truncate">
+          <span className="font-semibold text-foreground/70 shrink-0">To:</span>
+          <span className="truncate text-foreground">
+            {targetName || targetRole || "Hiring Contact"}
+            {targetEmail ? ` <${targetEmail}>` : ""}
+          </span>
+        </div>
+      )}
 
       <div>
         <label

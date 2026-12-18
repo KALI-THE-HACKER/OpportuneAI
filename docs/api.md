@@ -273,3 +273,34 @@ Triggered when the request lacks a valid token or uses an expired token.
   - `401` — missing or invalid token
   - `404` — `job_id` does not exist in `processed_jobs`
   - `422` — invalid `event_type`, `source`, negative `position`, or invalid metadata
+
+---
+
+## 7. Job Contact Discovery Endpoints (Founders & Recruiting)
+
+### 7.1 Get Cached Company Contacts for a Job
+- **Endpoint**: `GET /api/jobs/{job_id}/contacts`
+- **Authentication Required**: Yes (Bearer JWT)
+- **Response (`list[CompanyContactSchema]`)**:
+  ```json
+  [
+    {
+      "id": 1,
+      "name": "Sarah Lee",
+      "role": "Head of Talent",
+      "email": "sarah@acmeinc.com",
+      "linkedinUrl": "https://linkedin.com/in/sarah-lee",
+      "category": "recruiter",
+      "source": "web_search",
+      "verificationStatus": "verified_mx",
+      "isPrimary": true,
+      "confidence": 0.88
+    }
+  ]
+  ```
+
+### 7.2 Discover / Refresh Company Contacts for a Job
+- **Endpoint**: `POST /api/jobs/{job_id}/contacts/discover?force_refresh=false`
+- **Authentication Required**: Yes (Bearer JWT)
+- **Description**: Runs `ContactFinderAgent.find_all()` using DuckDuckGo (`ddgs`), company `/team`/`/about`/`/contact` scraping (httpx + Firecrawl fallback), LLM multi-contact extraction, and `dnspython` MX record verification.
+- **Response (`list[CompanyContactSchema]`)**: Up to 5 discovered Founder, HR, and Recruiter contacts.

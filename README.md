@@ -48,19 +48,16 @@ flowchart TD
         GEMINI["Gemini 2.5 Flash LLM"]
         EMBED_GEN["Gemini Embeddings\n(models/gemini-embedding-001)"]
         PROCESSED[("PostgreSQL\nprocessed_jobs + pgvector")]
-        APPLY_CHECK{"apply_url\nfound?"}
-        CONTACT_AGENT["Contact Finder Agent\n(DuckDuckGo + Gemini + DNS MX)"]
+        CONTACT_AGENT["Multi-Contact Finder Agent\n(DDGS + Firecrawl + Gemini + DNS MX)"]
         CONTACT_CACHE[("PostgreSQL\ncompany_contacts cache")]
 
         RAW --> RQ_AI --> AI_WORKER
         AI_WORKER --> GEMINI_POOL --> GEMINI
         GEMINI -->|"Structured Metadata\n+ apply_url"| PROCESSED
         AI_WORKER --> EMBED_GEN -->|"Vector(768)"| PROCESSED
-        PROCESSED --> APPLY_CHECK
-        APPLY_CHECK -->|"Yes"| PROCESSED
-        APPLY_CHECK -->|"No"| CONTACT_AGENT
+        AI_WORKER -->|"Every Job"| CONTACT_AGENT
         CONTACT_AGENT --> CONTACT_CACHE
-        CONTACT_CACHE -->|"contact_email + name + role"| PROCESSED
+        CONTACT_CACHE -->|"Founders & HR contacts"| PROCESSED
     end
 
     %% 3. Candidate Profile & Resume Engine
@@ -195,7 +192,7 @@ For users without sufficient profile or resume data:
 - **Two-Stage Hybrid Scoring Engine**: Combines 768-dim vector embeddings (`gemini-embedding-001`) with deterministic rules (skills, target roles, locations, experience, work modes).
 - **Smart Location & Remote Matching**: Remote jobs instantly match remote preferences; optional "Willing to relocate" flag unlocks global opportunities.
 - **Smart Apply Links**: Gemini LLM extracts direct application URLs (Greenhouse, Lever, Ashby, Workday, etc.) from job descriptions.
-- **Autonomous Contact Finder Agent**: Discovers recruiter, founder, and HR contacts via DuckDuckGo and Gemini synthesis with DNS MX deliverability verification.
+- **Multi-Contact Founder & Recruiting Discovery**: Discovers up to 5 Founder, HR, and Recruiter contacts per company on every job via DuckDuckGo (`ddgs`), company `/team` & `/about` scraping (with Firecrawl fallback), Gemini synthesis, and `dnspython` MX verification, with on-demand UI refresh.
 - **One-Click Cold Outreach & AI Pitch Generator**: Pre-composed `mailto:` links with one-click copy, plus an AI cold outreach generator tailored to the job description and user profile.
 - **Real Application Tracking**: Comprehensive application lifecycle management (`/app/applied`) with status tags (Applied, Interviewing, Offer, Rejected) and automatic feed exclusion for applied listings.
 - **Enterprise Admin Control Plane**: Centralized telemetry, live crawler logs (SSE), cancellation controls, secret/API-key encryption, and email alerting (Google Workspace, Zoho, SMTP).
@@ -431,35 +428,32 @@ See [ansible/README.md](file:///Users/luckyverma/Desktop/Development/OpportuneAI
 
 ---
 
-## 🔗 Apply Link & Autonomous Contact Finder
+## 🔗 Apply Link & Multi-Contact Founder / Recruiting Discovery
 
-Every job card resolves a direct application path using a three-tier priority chain:
+Every job resolves both a direct application link (when available) and **Founders & Recruiting** contacts for cold outreach:
 
 ```
-1. apply_url extracted by Gemini LLM from job description
-       (Greenhouse, Lever, Ashby, Workday, careers pages, Google Forms)
-         ↓ if absent
-2. apply_url read directly from scraper raw_payload
-       (e.g. RemoteOK API returns apply_url natively)
-         ↓ if absent
-3. Autonomous Contact Finder Agent triggered:
-   ├─ Search: DuckDuckGo HTML (zero cost, no API key)
-   │    Query 1: site:linkedin.com/in "<Company>" AND ("recruiter" OR "founder" OR "HR")
-   │    Query 2: "<Company>" email "@<domain>" (contact OR careers OR hiring)
-   ├─ LLM Synthesis: Gemini extracts name, role, email or derives
-   │    email from common patterns (firstname@domain, firstname.lastname@domain)
-   ├─ DNS MX Validation: async socket check confirms domain accepts email
-   └─ Cache: stored in company_contacts table — reused for all future jobs
-              from the same company (zero repeat searches)
+1. apply_url extracted by Gemini LLM or scraper raw_payload
+   (Greenhouse, Lever, Ashby, Workday, RemoteOK, careers pages)
+
+2. Multi-Contact Finder Agent runs on EVERY newly processed job
+   (and on-demand via POST /api/jobs/{job_id}/contacts/discover):
+   ├─ Domain Resolution: extracts from non-board job_link or DDGS lookup
+   ├─ Search (ddgs): queries LinkedIn & web for Founders/CEO/CTO and HR/Recruiters
+   ├─ Site Scraping: fetches /team, /about, /contact (httpx + Firecrawl fallback)
+   ├─ LLM Synthesis: Gemini extracts up to 5 categorized contacts
+   │    (founder, hr, recruiter, general) + derives corporate email patterns
+   ├─ DNS MX Validation: dnspython MX record lookup confirms domain accepts email
+   └─ Cache: stores multiple contacts per company in company_contacts table
 ```
 
-**Frontend CTA rendering:**
+**Frontend CTA & Outreach rendering:**
 
-| Condition | UI |
+| Feature | UI |
 |:---|:---|
 | `applyUrl` available | **Apply now** — opens direct URL in new tab, records `apply` event |
-| `contactEmail` found | **Email [Role]** — `mailto:` with pre-composed cold-outreach draft + contact card with one-click copy |
-| Neither available | Tracked apply button (fires `POST /api/v1/events/jobs`) |
+| **Founders & Recruiting** card | Lists discovered Founders, HR, and Recruiters with `mailto:` email links, copy buttons, MX verification badges, and **Find Founders & HR Emails** / **Refresh** triggers |
+| **Custom email** composer | Click any contact to target your AI-generated outreach pitch and open Gmail pre-filled with that recipient |
 
 ---
 

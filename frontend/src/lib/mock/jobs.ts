@@ -2,6 +2,19 @@ export type JobType = "full-time" | "part-time" | "contract" | "internship";
 export type WorkMode = "remote" | "hybrid" | "on-site";
 export type ApplicationStatus = "saved" | "applied" | "interviewing" | "offer" | "rejected";
 
+export interface CompanyContact {
+  id: number;
+  name?: string | null;
+  role?: string | null;
+  email?: string | null;
+  linkedinUrl?: string | null;
+  category: "founder" | "hr" | "recruiter" | "general" | string;
+  source: string;
+  verificationStatus: "verified_mx" | "verified_smtp" | "unverified" | string;
+  isPrimary: boolean;
+  confidence: number;
+}
+
 export interface Job {
   id: string;
   title: string;
@@ -27,10 +40,12 @@ export interface Job {
   applied?: boolean;
   /** Direct application URL if available from the job posting. */
   applyUrl?: string | null;
-  /** HR / Founder contact discovered by the AI agent (when applyUrl is absent). */
+  /** HR / Founder contact discovered by the AI agent. */
   contactEmail?: string | null;
   contactName?: string | null;
   contactRole?: string | null;
+  /** All discovered Founder & HR/Recruiting contacts for this company. */
+  contacts?: CompanyContact[];
   /** Application deadline / last date to apply if specified */
   lastDateToApply?: string | null;
 }
