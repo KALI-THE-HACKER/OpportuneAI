@@ -326,10 +326,10 @@ def test_format_job_card_contact_fields_are_none_when_absent():
 @pytest.mark.anyio
 @patch("workers.ai_worker.get_llm")
 @patch("workers.ai_worker.ContactFinderAgent")
-async def test_worker_persists_apply_url_and_runs_contact_finder(
+async def test_worker_persists_apply_url_and_skips_contact_finder(
     mock_agent_cls, mock_get_llm, dispose_db_engine
 ):
-    """When apply_url is present, ContactFinderAgent.find_all() still runs for outreach."""
+    """When apply_url present in extraction, ContactFinderAgent must not be invoked."""
     mock_llm = AsyncMock()
     mock_get_llm.return_value = mock_llm
 
@@ -341,10 +341,6 @@ async def test_worker_persists_apply_url_and_runs_contact_finder(
         job_description="Train large models.",
         apply_url="https://jobs.ashbyhq.com/aistartup/ml-eng",
     )
-
-    mock_agent_instance = AsyncMock()
-    mock_agent_instance.find_all = AsyncMock(return_value=[])
-    mock_agent_cls.return_value = mock_agent_instance
 
     async with AsyncSessionLocal() as db:
         raw_repo = RawJobRepository(db)
@@ -365,8 +361,8 @@ async def test_worker_persists_apply_url_and_runs_contact_finder(
 
     await _process_raw_job(raw_job_id)
 
-    mock_agent_cls.assert_called_once()
-    mock_agent_instance.find_all.assert_awaited_once()
+    # ContactFinderAgent should NOT have been instantiated
+    mock_agent_cls.assert_not_called()
 
     async with AsyncSessionLocal() as db:
         from database.models.raw_job import RawJob as RJ
@@ -401,9 +397,9 @@ async def test_worker_triggers_contact_finder_when_no_apply_url(
         apply_url=None,  # No apply URL
     )
 
-    # Mock the agent so it returns empty list (no contact found)
+    # Mock the agent so it returns None (no contact found)
     mock_agent_instance = AsyncMock()
-    mock_agent_instance.find_all = AsyncMock(return_value=[])
+    mock_agent_instance.find = AsyncMock(return_value=None)
     mock_agent_cls.return_value = mock_agent_instance
 
     async with AsyncSessionLocal() as db:
@@ -425,9 +421,9 @@ async def test_worker_triggers_contact_finder_when_no_apply_url(
 
     await _process_raw_job(raw_job_id)
 
-    # ContactFinderAgent must have been instantiated and find_all() called
+    # ContactFinderAgent must have been instantiated and find() called
     mock_agent_cls.assert_called_once()
-    mock_agent_instance.find_all.assert_awaited_once()
+    mock_agent_instance.find.assert_awaited_once()
 
     async with AsyncSessionLocal() as db:
         from database.models.raw_job import RawJob as RJ

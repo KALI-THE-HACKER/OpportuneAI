@@ -451,10 +451,4 @@
 **Status**: ✅ Complete, verified via Prettier, ESLint, and production build
 
 ---
-### Multi-Contact Founder & HR Outreach Discovery (2026-12-17)
-- Upgraded `company_contacts` schema & Alembic migration (`25e5edd313f5`) to store multiple contacts per company (`category`, `source`, `verification_status`, `is_primary`, unique `(company_key, contact_email)`).
-- Upgraded `ContactFinderAgent` (`backend/ai/agents/contact_finder.py`) to use `ddgs`, company site scraping (`httpx` + Firecrawl fallback), `dnspython` MX verification, and `ContactDiscoveryResult` multi-contact extraction.
-- Enabled contact discovery for every newly processed job in `backend/workers/ai_worker.py` and added `GET /api/jobs/{job_id}/contacts` and `POST /api/jobs/{job_id}/contacts/discover`.
-- Updated `frontend/src/routes/app.jobs.$jobId.tsx` with a **Founders & Recruiting** card allowing contact selection, email copying, on-demand discovery/refresh, and targeted outreach generation.
-
-*Last updated: 2026-12-17*
+*Last updated: 2026-09-23*

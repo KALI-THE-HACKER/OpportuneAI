@@ -285,15 +285,4 @@ export const jobsApi = {
       }),
     });
   },
-
-  async discoverContacts(
-    jobId: string,
-    forceRefresh = false,
-  ): Promise<import("../mock/jobs").CompanyContact[]> {
-    const query = forceRefresh ? "?force_refresh=true" : "";
-    return apiCall<import("../mock/jobs").CompanyContact[]>(
-      `/api/jobs/${jobId}/contacts/discover${query}`,
-      { method: "POST" },
-    );
-  },
 };

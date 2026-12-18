@@ -106,37 +106,33 @@ async def _process_raw_job(raw_job_id: Any) -> None:
                     e,
                 )
 
-            # 7. Run Contact Finder Agent to discover Founder & HR/Recruiting emails.
-            try:
-                agent = ContactFinderAgent(llm)
-                contacts = await agent.find_all(
-                    db=db,
-                    company=processed_job.company,
-                    job_link=raw_job.link or "",
-                    job_title=processed_job.job_title,
-                )
-                primary = next(
-                    (c for c in contacts if c.contact_email),
-                    contacts[0] if contacts else None,
-                )
-                if primary:
-                    processed_job.contact_email = primary.contact_email
-                    processed_job.contact_name = primary.contact_name
-                    processed_job.contact_role = primary.contact_role
-                    await db.commit()
-                    logger.info(
-                        "Contact Finder enriched job %s with %d contact(s) (primary: %s <%s>)",
-                        processed_job.id,
-                        len(contacts),
-                        primary.contact_name,
-                        primary.contact_email,
+            # 7. If no apply URL, run Contact Finder Agent to discover HR/founder email.
+            if not processed_job.apply_url:
+                try:
+                    agent = ContactFinderAgent(llm)
+                    contact = await agent.find(
+                        db=db,
+                        company=processed_job.company,
+                        job_link=raw_job.link or "",
+                        job_title=processed_job.job_title,
                     )
-            except Exception as e:
-                logger.warning(
-                    "Contact Finder Agent failed for job %s: %s",
-                    processed_job.id,
-                    e,
-                )
+                    if contact:
+                        processed_job.contact_email = contact.contact_email
+                        processed_job.contact_name = contact.contact_name
+                        processed_job.contact_role = contact.contact_role
+                        await db.commit()
+                        logger.info(
+                            "Contact Finder enriched job %s with contact: %s <%s>",
+                            processed_job.id,
+                            contact.contact_name,
+                            contact.contact_email,
+                        )
+                except Exception as e:
+                    logger.warning(
+                        "Contact Finder Agent failed for job %s: %s",
+                        processed_job.id,
+                        e,
+                    )
 
             # 8. Update processing_status -> PROCESSED.
             raw_job.processing_status = ProcessingStatus.PROCESSED

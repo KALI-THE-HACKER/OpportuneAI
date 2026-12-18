@@ -146,7 +146,3 @@ The application runs a divided architecture:
 - **Why**: Scraper crawling is currently manually triggered; automated scheduled jobs keep listings fresh.
 - **Where to work**: Create a standalone scheduling script (e.g. `backend/scheduler.py`) using `apscheduler` to run `IngestionPipeline().run()` periodically.
 - **Possible Pitfalls**: Crawlers overlapping execution windows. Ensure mutex locks or status checks block execution if another crawling run is already active.
-
-### Multi-Contact Founder & HR Discovery (`ContactFinderAgent`)
-- **Pipeline**: `ContactFinderAgent.find_all()` resolves the company's root domain, queries DuckDuckGo (`ddgs`) for Founders/Leadership and HR/Recruiters, scrapes `/team`, `/about`, and `/contact` (via `httpx` with Firecrawl `V1FirecrawlApp` fallback), extracts up to 5 categorized contacts (`founder`, `hr`, `recruiter`, `general`) via Gemini, validates email domains via `dnspython` MX lookup, and persists multiple rows per company in `company_contacts`.
-- **Execution**: Runs automatically in `ai_worker.py` for every newly processed job and on-demand via `POST /api/jobs/{job_id}/contacts/discover`.

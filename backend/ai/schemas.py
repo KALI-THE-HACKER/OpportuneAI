@@ -42,32 +42,11 @@ class ContactInfo(BaseModel):
     linkedin_url: str | None = Field(
         default=None, description="LinkedIn profile URL of the contact if found."
     )
-    category: str = Field(
-        default="general",
-        description="Contact category: 'founder', 'hr', 'recruiter', or 'general'.",
-    )
-    email_source: str = Field(
-        default="web_search",
-        description="Where the email came from: 'company_site', 'web_search', or 'pattern_derived'.",
-    )
     confidence: float = Field(
         default=0.0,
         ge=0.0,
         le=1.0,
         description="Confidence score 0-1 for the correctness of the email.",
-    )
-
-
-class ContactDiscoveryResult(BaseModel):
-    """Structured multi-contact output from the Contact Finder Agent."""
-
-    company_domain: str | None = Field(
-        default=None,
-        description="Resolved official root domain for the company if determined.",
-    )
-    contacts: list[ContactInfo] = Field(
-        default_factory=list,
-        description="Up to 5 high-signal Founder, HR, or Recruiter contacts.",
     )
 
 

@@ -6,8 +6,6 @@ pydantic-settings==2.16.4
 linkedin-jobs-scraper==10.0.3
 firecrawl-py==4.62.0
 beautifulsoup4==4.15.0
-ddgs>=9.0.0
-dnspython>=2.7.0
 setuptools==84.2.1
 sqlalchemy[asyncio]==2.1.10
 asyncpg==0.32.0

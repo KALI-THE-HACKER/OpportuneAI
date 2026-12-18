@@ -14,6 +14,7 @@ Covers:
 
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import httpx
 import pytest
 
 from ai.agents.contact_finder import (
@@ -23,9 +24,8 @@ from ai.agents.contact_finder import (
     _extract_domain,
     _mx_valid,
     _upsert_contact,
-    _upsert_contacts,
 )
-from ai.schemas import ContactDiscoveryResult, ContactInfo
+from ai.schemas import ContactInfo
 
 
 @pytest.fixture
@@ -79,50 +79,58 @@ def test_extract_domain_no_link_no_company():
 
 @pytest.mark.anyio
 async def test_ddg_search_returns_snippets():
-    mock_ddgs_instance = MagicMock()
-    mock_ddgs_instance.__enter__ = MagicMock(return_value=mock_ddgs_instance)
-    mock_ddgs_instance.__exit__ = MagicMock(return_value=False)
-    mock_ddgs_instance.text.return_value = [
-        {
-            "title": "Stripe Recruiting",
-            "body": "Hire talented engineers at Stripe — reach john@stripe.com",
-            "href": "https://stripe.com/jobs",
-        },
-        {
-            "title": "Stripe Talent",
-            "body": "Stripe recruiter jobs in San Francisco",
-            "href": "https://linkedin.com/in/stripe-recruiter",
-        },
-    ]
+    html_body = (
+        '<div class="result__snippet">Hire talented engineers at Stripe</div>'
+        '<div class="result__snippet">Stripe recruiter jobs in San Francisco</div>'
+        "john@stripe.com"
+    )
+    mock_response = MagicMock()
+    mock_response.raise_for_status = MagicMock()
+    mock_response.text = html_body
 
-    with patch("ai.agents.contact_finder.DDGS", return_value=mock_ddgs_instance):
+    with patch("ai.agents.contact_finder.httpx.AsyncClient") as mock_client_cls:
+        mock_client = AsyncMock()
+        mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+        mock_client.__aexit__ = AsyncMock(return_value=False)
+        mock_client.post = AsyncMock(return_value=mock_response)
+        mock_client_cls.return_value = mock_client
+
         snippets = await _ddg_search("Stripe recruiter", max_snippets=5)
 
     assert any("Stripe" in s for s in snippets)
+    # Raw email also extracted
     assert any("stripe.com" in s for s in snippets)
 
 
 @pytest.mark.anyio
 async def test_ddg_search_handles_network_error_gracefully():
-    with patch(
-        "ai.agents.contact_finder.DDGS", side_effect=RuntimeError("network error")
-    ):
+    with patch("ai.agents.contact_finder.httpx.AsyncClient") as mock_client_cls:
+        mock_client = AsyncMock()
+        mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+        mock_client.__aexit__ = AsyncMock(return_value=False)
+        mock_client.post = AsyncMock(side_effect=httpx.ConnectTimeout("timeout"))
+        mock_client_cls.return_value = mock_client
+
         snippets = await _ddg_search("test query")
 
+    # Should return empty list, not raise
     assert snippets == []
 
 
 # ---------------------------------------------------------------------------
-# MX validation (mock dnspython)
+# MX validation (mock socket)
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.anyio
 async def test_mx_valid_returns_true_for_resolvable_domain():
-    with patch(
-        "ai.agents.contact_finder.dns.resolver.resolve",
-        return_value=[MagicMock()],
-    ):
+    with patch("ai.agents.contact_finder.asyncio.get_event_loop") as mock_loop:
+        loop = MagicMock()
+        mock_loop.return_value = loop
+        loop.run_in_executor = AsyncMock(
+            return_value=[("", "", "", "", ("1.2.3.4", 0))]
+        )
+
         result = await _mx_valid("google.com")
 
     assert result is True
@@ -130,10 +138,11 @@ async def test_mx_valid_returns_true_for_resolvable_domain():
 
 @pytest.mark.anyio
 async def test_mx_valid_returns_false_for_bad_domain():
-    with patch(
-        "ai.agents.contact_finder.dns.resolver.resolve",
-        side_effect=Exception("NXDOMAIN"),
-    ):
+    with patch("ai.agents.contact_finder.asyncio.get_event_loop") as mock_loop:
+        loop = MagicMock()
+        mock_loop.return_value = loop
+        loop.run_in_executor = AsyncMock(side_effect=OSError("no address"))
+
         result = await _mx_valid("not-a-real-domain-xyz.invalid")
 
     assert result is False
@@ -181,59 +190,20 @@ async def test_upsert_updates_existing_record(dispose_db_engine):
         record = await _upsert_contact(db, "UpsertCo", "upsertco.com", info_v1)
         initial_id = record.id
 
-        # Upsert with updated contact info for same email
+        # Upsert with updated contact info
         info_v2 = ContactInfo(
-            name="John Smith",
-            role="Head of HR",
-            email="john@upsertco.com",
-            category="hr",
-            confidence=0.9,
+            name="Alice", role="Co-Founder", email="alice@upsertco.com", confidence=0.9
         )
         updated = await _upsert_contact(db, "UpsertCo", "upsertco.com", info_v2)
 
         # Same DB row, updated values
         assert updated.id == initial_id
-        assert updated.contact_name == "John Smith"
-        assert updated.contact_email == "john@upsertco.com"
+        assert updated.contact_name == "Alice"
+        assert updated.contact_email == "alice@upsertco.com"
         assert updated.confidence == 0.9
 
         # Cleanup
         await db.delete(updated)
-        await db.commit()
-
-
-@pytest.mark.anyio
-async def test_upsert_contacts_stores_multiple_per_company(dispose_db_engine):
-    from database.session import AsyncSessionLocal
-
-    async with AsyncSessionLocal() as db:
-        founder = ContactInfo(
-            name="Alice",
-            role="Co-Founder",
-            email="alice@multico.com",
-            category="founder",
-            confidence=0.92,
-        )
-        hr = ContactInfo(
-            name="Bob",
-            role="Technical Recruiter",
-            email="bob@multico.com",
-            category="recruiter",
-            confidence=0.80,
-        )
-        records = await _upsert_contacts(
-            db,
-            "MultiCo Test",
-            "multico.com",
-            [(founder, "verified_mx"), (hr, "verified_mx")],
-        )
-
-        assert len(records) == 2
-        assert records[0].is_primary is True
-        assert records[1].is_primary is False
-
-        for r in records:
-            await db.delete(r)
         await db.commit()
 
 
@@ -243,43 +213,21 @@ async def test_upsert_contacts_stores_multiple_per_company(dispose_db_engine):
 
 
 @pytest.mark.anyio
-@patch("ai.agents.contact_finder._resolve_company_domain")
-@patch("ai.agents.contact_finder._scrape_company_pages")
 @patch("ai.agents.contact_finder._ddg_search")
-@patch("ai.agents.contact_finder._extract_contacts_with_llm")
+@patch("ai.agents.contact_finder._extract_contact_with_llm")
 @patch("ai.agents.contact_finder._mx_valid")
 async def test_agent_full_pipeline_success(
-    mock_mx,
-    mock_llm_extract,
-    mock_ddg,
-    mock_scrape,
-    mock_resolve_domain,
-    dispose_db_engine,
+    mock_mx, mock_llm_extract, mock_ddg, dispose_db_engine
 ):
-    """Full pipeline: cache miss → domain + search + scrape → LLM extract → MX valid → persist."""
+    """Full pipeline: cache miss → search → LLM extract → MX valid → persist."""
     from database.session import AsyncSessionLocal
 
-    mock_resolve_domain.return_value = "acmeinc.com"
-    mock_scrape.return_value = []
     mock_ddg.return_value = ["Sarah recruiter at Acme Corp", "sarah@acmeinc.com"]
-    mock_llm_extract.return_value = ContactDiscoveryResult(
-        company_domain="acmeinc.com",
-        contacts=[
-            ContactInfo(
-                name="Sarah Lee",
-                role="Talent Lead",
-                email="sarah@acmeinc.com",
-                category="recruiter",
-                confidence=0.88,
-            ),
-            ContactInfo(
-                name="Alex Founder",
-                role="Co-Founder & CEO",
-                email="alex@acmeinc.com",
-                category="founder",
-                confidence=0.82,
-            ),
-        ],
+    mock_llm_extract.return_value = ContactInfo(
+        name="Sarah Lee",
+        role="Talent Lead",
+        email="sarah@acmeinc.com",
+        confidence=0.88,
     )
     mock_mx.return_value = True
 
@@ -287,17 +235,16 @@ async def test_agent_full_pipeline_success(
 
     async with AsyncSessionLocal() as db:
         agent = ContactFinderAgent(llm=mock_llm)
-        contacts = await agent.find_all(
+        contact = await agent.find(
             db=db,
             company="Acme Inc Pipeline Test",
             job_link="https://linkedin.com/jobs/123",
             job_title="Backend Engineer",
         )
 
-    assert len(contacts) == 2
-    assert contacts[0].contact_email == "sarah@acmeinc.com"
-    assert contacts[0].contact_name == "Sarah Lee"
-    assert contacts[1].category == "founder"
+    assert contact is not None
+    assert contact.contact_email == "sarah@acmeinc.com"
+    assert contact.contact_name == "Sarah Lee"
 
     # Cleanup
     async with AsyncSessionLocal() as db:
@@ -310,42 +257,28 @@ async def test_agent_full_pipeline_success(
                 CompanyContact.company_key == _company_key("Acme Inc Pipeline Test")
             )
         )
-        for rec in result.scalars().all():
+        rec = result.scalar_one_or_none()
+        if rec:
             await db.delete(rec)
-        await db.commit()
+            await db.commit()
 
 
 @pytest.mark.anyio
-@patch("ai.agents.contact_finder._resolve_company_domain")
-@patch("ai.agents.contact_finder._scrape_company_pages")
 @patch("ai.agents.contact_finder._ddg_search")
-@patch("ai.agents.contact_finder._extract_contacts_with_llm")
+@patch("ai.agents.contact_finder._extract_contact_with_llm")
 @patch("ai.agents.contact_finder._mx_valid")
 async def test_agent_clears_email_on_mx_failure(
-    mock_mx,
-    mock_llm_extract,
-    mock_ddg,
-    mock_scrape,
-    mock_resolve_domain,
-    dispose_db_engine,
+    mock_mx, mock_llm_extract, mock_ddg, dispose_db_engine
 ):
     """When MX check fails, email is cleared and confidence drops."""
     from database.session import AsyncSessionLocal
 
-    mock_resolve_domain.return_value = "notarealdomain.xyz"
-    mock_scrape.return_value = []
     mock_ddg.return_value = ["fake domain contact"]
-    mock_llm_extract.return_value = ContactDiscoveryResult(
-        company_domain="notarealdomain.xyz",
-        contacts=[
-            ContactInfo(
-                name="Bob",
-                role="Founder",
-                email="bob@notarealdomain.xyz",
-                category="founder",
-                confidence=0.7,
-            )
-        ],
+    mock_llm_extract.return_value = ContactInfo(
+        name="Bob",
+        role="Founder",
+        email="bob@notarealdomain.xyz",
+        confidence=0.7,
     )
     mock_mx.return_value = False  # MX fails
 
@@ -360,6 +293,9 @@ async def test_agent_clears_email_on_mx_failure(
             job_title="Engineer",
         )
 
+    # Contact returned is None because email was cleared and name alone is not enough
+    # (or record persisted with null email — either is valid per agent logic)
+    # The key assertion: email must NOT be bob@notarealdomain.xyz
     if contact is not None:
         assert contact.contact_email != "bob@notarealdomain.xyz"
 
@@ -374,28 +310,21 @@ async def test_agent_clears_email_on_mx_failure(
                 CompanyContact.company_key == _company_key("BadDomain Startup MX Test")
             )
         )
-        for rec in result.scalars().all():
+        rec = result.scalar_one_or_none()
+        if rec:
             await db.delete(rec)
-        await db.commit()
+            await db.commit()
 
 
 @pytest.mark.anyio
-@patch("ai.agents.contact_finder._resolve_company_domain")
-@patch("ai.agents.contact_finder._scrape_company_pages")
 @patch("ai.agents.contact_finder._ddg_search")
-@patch("ai.agents.contact_finder._extract_contacts_with_llm")
+@patch("ai.agents.contact_finder._extract_contact_with_llm")
 async def test_agent_returns_none_on_llm_failure(
-    mock_llm_extract,
-    mock_ddg,
-    mock_scrape,
-    mock_resolve_domain,
-    dispose_db_engine,
+    mock_llm_extract, mock_ddg, dispose_db_engine
 ):
     """LLM failure should be caught and None returned."""
     from database.session import AsyncSessionLocal
 
-    mock_resolve_domain.return_value = "llmfailcorp.com"
-    mock_scrape.return_value = []
     mock_ddg.return_value = ["some snippet"]
     mock_llm_extract.side_effect = Exception("LLM timeout")
 
@@ -414,36 +343,21 @@ async def test_agent_returns_none_on_llm_failure(
 
 
 @pytest.mark.anyio
-@patch("ai.agents.contact_finder._resolve_company_domain")
-@patch("ai.agents.contact_finder._scrape_company_pages")
 @patch("ai.agents.contact_finder._ddg_search")
-@patch("ai.agents.contact_finder._extract_contacts_with_llm")
+@patch("ai.agents.contact_finder._extract_contact_with_llm")
 @patch("ai.agents.contact_finder._mx_valid")
 async def test_agent_uses_cache_on_second_call(
-    mock_mx,
-    mock_llm_extract,
-    mock_ddg,
-    mock_scrape,
-    mock_resolve_domain,
-    dispose_db_engine,
+    mock_mx, mock_llm_extract, mock_ddg, dispose_db_engine
 ):
     """Second call for same company must hit cache and skip search + LLM."""
     from database.session import AsyncSessionLocal
 
-    mock_resolve_domain.return_value = "cacheco.com"
-    mock_scrape.return_value = []
     mock_ddg.return_value = ["Alice at CacheCo recruiter"]
-    mock_llm_extract.return_value = ContactDiscoveryResult(
-        company_domain="cacheco.com",
-        contacts=[
-            ContactInfo(
-                name="Alice",
-                role="Recruiter",
-                email="alice@cacheco.com",
-                category="recruiter",
-                confidence=0.9,
-            )
-        ],
+    mock_llm_extract.return_value = ContactInfo(
+        name="Alice",
+        role="Recruiter",
+        email="alice@cacheco.com",
+        confidence=0.9,
     )
     mock_mx.return_value = True
 
@@ -451,6 +365,7 @@ async def test_agent_uses_cache_on_second_call(
 
     async with AsyncSessionLocal() as db:
         agent = ContactFinderAgent(llm=mock_llm)
+        # First call: should run full pipeline
         await agent.find(db=db, company="CacheCo Cache Test", job_link="")
 
     # Reset call counts
@@ -459,8 +374,10 @@ async def test_agent_uses_cache_on_second_call(
 
     async with AsyncSessionLocal() as db:
         agent = ContactFinderAgent(llm=mock_llm)
+        # Second call: should be cache hit
         contact2 = await agent.find(db=db, company="CacheCo Cache Test", job_link="")
 
+    # Search and LLM should NOT have been called on the second invocation
     mock_ddg.assert_not_called()
     mock_llm_extract.assert_not_called()
 
@@ -478,6 +395,7 @@ async def test_agent_uses_cache_on_second_call(
                 CompanyContact.company_key == _company_key("CacheCo Cache Test")
             )
         )
-        for rec in result.scalars().all():
+        rec = result.scalar_one_or_none()
+        if rec:
             await db.delete(rec)
-        await db.commit()
+            await db.commit()
