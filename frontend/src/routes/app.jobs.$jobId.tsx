@@ -338,6 +338,9 @@ function JobDetailPage() {
             </button>
           </div>
 
+          {/* Custom Email Generator — available for every job */}
+          <CustomEmailCard job={job} />
+
           {/* AI Insight card */}
           <div className="p-5 bg-card border border-border rounded-xl shadow-card space-y-4">
             <div className="flex items-center gap-2">
@@ -404,6 +407,191 @@ function Section({ title, children }: { title: string; children: React.ReactNode
       </h2>
       {children}
     </section>
+  );
+}
+
+/** Custom email generator card available for every job. */
+function CustomEmailCard({ job }: { job: import("@/lib/mock/jobs").Job }) {
+  const [customInfo, setCustomInfo] = useState("");
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [generatedSubject, setGeneratedSubject] = useState<string | null>(null);
+  const [generatedBody, setGeneratedBody] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const hasGenerated = generatedSubject !== null && generatedBody !== null;
+
+  const gmailHref = hasGenerated
+    ? `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(job.contactEmail ?? "")}&su=${encodeURIComponent(generatedSubject)}&body=${encodeURIComponent(generatedBody)}`
+    : "#";
+
+  async function handleGenerateEmail() {
+    setIsGenerating(true);
+    setError(null);
+    try {
+      const res = await jobsApi.generateOutreach(
+        job.id,
+        job.contactName,
+        job.contactRole,
+        customInfo,
+      );
+      setGeneratedSubject(res.subject);
+      setGeneratedBody(res.body);
+    } catch {
+      setError("Failed to generate email. Please try again.");
+    } finally {
+      setIsGenerating(false);
+    }
+  }
+
+  function copyFullDraft() {
+    if (!hasGenerated) return;
+    const draftText = `Subject: ${generatedSubject}\n\n${generatedBody}`;
+    void navigator.clipboard.writeText(draftText).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  }
+
+  return (
+    <div className="p-5 bg-card border border-border rounded-xl shadow-card space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <div className="size-7 grid place-items-center rounded-lg bg-accent/10 border border-accent/20">
+            <Mail className="size-3.5 text-accent" />
+          </div>
+          <h3 className="text-sm font-semibold">Custom email</h3>
+        </div>
+        {hasGenerated && (
+          <button
+            type="button"
+            onClick={handleGenerateEmail}
+            disabled={isGenerating}
+            className="text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer disabled:opacity-50"
+          >
+            {isGenerating ? "Regenerating…" : "Regenerate"}
+          </button>
+        )}
+      </div>
+
+      <div>
+        <label
+          htmlFor="input-custom-email-info"
+          className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground block mb-1.5"
+        >
+          Custom information
+        </label>
+        <textarea
+          id="input-custom-email-info"
+          rows={3}
+          value={customInfo}
+          onChange={(e) => setCustomInfo(e.target.value)}
+          placeholder="Add projects, achievements, or notes to include in the prompt..."
+          maxLength={2000}
+          className="w-full p-2.5 text-xs bg-surface border border-border rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:border-accent resize-none leading-relaxed"
+        />
+      </div>
+
+      {error && <p className="text-xs text-destructive">{error}</p>}
+
+      {!hasGenerated ? (
+        <button
+          id="btn-generate-custom-email"
+          type="button"
+          onClick={handleGenerateEmail}
+          disabled={isGenerating}
+          className="
+            w-full h-10 inline-flex items-center justify-center gap-2
+            rounded-lg bg-accent/10 hover:bg-accent/20 text-accent text-sm font-semibold
+            border border-accent/30 transition-all duration-150 cursor-pointer disabled:opacity-50
+          "
+        >
+          {isGenerating ? (
+            <>
+              <Loader2 className="size-4 animate-spin" />
+              Generating email…
+            </>
+          ) : (
+            <>
+              <Sparkles className="size-4" />
+              Generate custom email
+            </>
+          )}
+        </button>
+      ) : (
+        <a
+          id="btn-send-via-gmail"
+          href={gmailHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="
+            w-full h-10 inline-flex items-center justify-center gap-2
+            rounded-lg bg-brand text-brand-foreground text-sm font-semibold
+            border border-brand/80 hover:opacity-90
+            transition-all duration-150 shadow-sm cursor-pointer
+          "
+        >
+          <Mail className="size-4" />
+          Send via Gmail
+          <ExternalLink className="size-3.5 opacity-75" />
+        </a>
+      )}
+
+      {hasGenerated && (
+        <div className="space-y-2.5 pt-2 border-t border-border">
+          <div>
+            <label
+              htmlFor="input-generated-subject"
+              className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-1"
+            >
+              Subject
+            </label>
+            <input
+              id="input-generated-subject"
+              type="text"
+              value={generatedSubject}
+              onChange={(e) => setGeneratedSubject(e.target.value)}
+              className="w-full px-2.5 py-1.5 text-xs bg-surface border border-border rounded-lg text-foreground focus:outline-hidden focus:border-accent"
+            />
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <label
+                htmlFor="input-generated-body"
+                className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground"
+              >
+                Body
+              </label>
+              <button
+                type="button"
+                onClick={copyFullDraft}
+                className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground cursor-pointer"
+              >
+                {copied ? (
+                  <>
+                    <Check className="size-3 text-emerald-500" />
+                    Copied
+                  </>
+                ) : (
+                  <>
+                    <Copy className="size-3" />
+                    Copy
+                  </>
+                )}
+              </button>
+            </div>
+            <textarea
+              id="input-generated-body"
+              rows={6}
+              value={generatedBody}
+              onChange={(e) => setGeneratedBody(e.target.value)}
+              className="w-full p-2.5 text-xs bg-surface border border-border rounded-lg text-foreground focus:outline-hidden focus:border-accent resize-none leading-relaxed font-sans"
+            />
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 

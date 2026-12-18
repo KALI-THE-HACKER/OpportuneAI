@@ -4,7 +4,7 @@ import logging
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ai.agents.outreach_generator import OutreachEmail, generate_outreach_email
@@ -23,6 +23,7 @@ class GenerateOutreachRequest(BaseModel):
     job_id: int | str
     contact_name: str | None = None
     contact_role: str | None = None
+    custom_info: str | None = Field(default=None, max_length=2000)
 
 
 class GenerateOutreachResponse(BaseModel):
@@ -65,6 +66,7 @@ async def generate_outreach(
             job_skills=processed_job.skills,
             contact_name=request.contact_name or processed_job.contact_name,
             contact_role=request.contact_role or processed_job.contact_role,
+            custom_info=request.custom_info,
         )
         return GenerateOutreachResponse(subject=result.subject, body=result.body)
     except Exception as e:

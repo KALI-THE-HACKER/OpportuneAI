@@ -382,6 +382,7 @@
   - `applyUrl` present → "Apply now" button opens direct link in new tab + records apply event.
   - `applyUrl` absent, `contactEmail` present → `ContactOutreach` component: `mailto:` button with pre-composed cold-outreach email, contact card (name, role, email), one-click email copy, AI discovery disclaimer.
   - Neither → original tracked apply button (fires `POST /api/v1/events/jobs` with `apply` event type).
+- **Custom Email Generator (`CustomEmailCard`)**: Rendered on every job detail page regardless of `applyUrl`/`contactEmail`/`applied` state, with a **Custom information** input box, **Generate custom email** button (`POST /api/outreach/generate`), editable subject/body preview, and **Send via Gmail** compose link.
 
 **Status**: ✅ Implemented, migrated, linted (9/10 tests pass; 1 pre-existing flaky score equality test unrelated to this feature)
 
