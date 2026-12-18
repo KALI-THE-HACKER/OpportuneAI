@@ -243,11 +243,28 @@ class FeedService:
                 return 0
 
     @staticmethod
+    def format_contact(contact: object) -> dict:
+        """Serialize a CompanyContact ORM object into API response shape."""
+        return {
+            "id": getattr(contact, "id", 0),
+            "name": getattr(contact, "contact_name", None),
+            "role": getattr(contact, "contact_role", None),
+            "email": getattr(contact, "contact_email", None),
+            "linkedinUrl": getattr(contact, "linkedin_url", None),
+            "category": getattr(contact, "category", "general"),
+            "source": getattr(contact, "source", "web_search"),
+            "verificationStatus": getattr(contact, "verification_status", "unverified"),
+            "isPrimary": bool(getattr(contact, "is_primary", False)),
+            "confidence": float(getattr(contact, "confidence", 0.0)),
+        }
+
+    @staticmethod
     def format_job_card(
         job: ProcessedJob,
         user: User | None = None,
         is_saved: bool = False,
         is_applied: bool = False,
+        contacts: list | None = None,
     ) -> dict:
         """Format a ProcessedJob into the complete job card representation expected by the frontend."""
         structured_score, matched_skills, missing_skills = ScoringEngine.score_job(
@@ -329,6 +346,7 @@ class FeedService:
             "contactEmail": job.contact_email,
             "contactName": job.contact_name,
             "contactRole": job.contact_role,
+            "contacts": [FeedService.format_contact(c) for c in (contacts or [])],
         }
 
     async def get_feed(
