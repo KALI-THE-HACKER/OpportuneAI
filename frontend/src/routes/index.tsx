@@ -84,6 +84,13 @@ function LandingPage() {
                 Insights
               </a>
               <Link
+                to="/documentation"
+                style={{ color: "rgba(225, 224, 204, 0.8)" }}
+                className="text-[10px] sm:text-xs md:text-sm font-medium tracking-wide uppercase transition-colors hover:!text-[#E1E0CC]"
+              >
+                Docs
+              </Link>
+              <Link
                 to="/auth/sign-in"
                 style={{ color: "rgba(225, 224, 204, 0.8)" }}
                 className="text-[10px] sm:text-xs md:text-sm font-medium tracking-wide uppercase transition-colors hover:!text-[#E1E0CC]"
