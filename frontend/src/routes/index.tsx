@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, BookOpen, Check, Play } from "lucide-react";
+import { ArrowRight, BookOpen, Check, Github, Play } from "lucide-react";
 import { motion, useInView } from "framer-motion";
 import { useEffect, useRef } from "react";
 import {
@@ -107,6 +107,13 @@ function LandingPage() {
                 Docs
               </Link>
               <Link
+                to="/about"
+                style={{ color: "rgba(225, 224, 204, 0.8)" }}
+                className="text-[10px] sm:text-xs md:text-sm font-medium tracking-wide uppercase transition-colors hover:!text-[#E1E0CC]"
+              >
+                About
+              </Link>
+              <Link
                 to="/auth/sign-in"
                 style={{ color: "rgba(225, 224, 204, 0.8)" }}
                 className="text-[10px] sm:text-xs md:text-sm font-medium tracking-wide uppercase transition-colors hover:!text-[#E1E0CC]"
@@ -152,6 +159,7 @@ function LandingPage() {
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.8, delay: 0.7, ease: [0.16, 1, 0.3, 1] }}
+                  className="flex flex-wrap items-center gap-3"
                 >
                   <Link
                     to="/auth/sign-up"
@@ -162,6 +170,16 @@ function LandingPage() {
                       <ArrowRight className="w-4 h-4 sm:w-5 sm:h-5 text-[#E1E0CC]" />
                     </div>
                   </Link>
+
+                  <a
+                    href="https://github.com/KALI-THE-HACKER/OpportuneAI"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="group flex items-center gap-2.5 px-5 py-3 rounded-full border border-[#E1E0CC]/25 bg-black/50 backdrop-blur-md hover:bg-[#E1E0CC]/10 hover:border-[#E1E0CC]/50 text-[#E1E0CC] font-medium text-sm sm:text-base transition-all duration-300 shrink-0"
+                  >
+                    <span>Open Source</span>
+                    <Github className="w-4 h-4 sm:w-5 sm:h-5 transition-transform duration-300 group-hover:scale-110" />
+                  </a>
                 </motion.div>
               </div>
             </div>
@@ -581,15 +599,18 @@ function LandingPage() {
               OPPORTUNEAI
             </span>
             <nav className="flex gap-4 text-xs font-medium text-gray-500">
-              <a href="#" className="hover:text-[#E1E0CC] transition-colors">
+              <Link to="/privacy" className="hover:text-[#E1E0CC] transition-colors">
                 Privacy
-              </a>
-              <a href="#" className="hover:text-[#E1E0CC] transition-colors">
+              </Link>
+              <Link to="/terms" className="hover:text-[#E1E0CC] transition-colors">
                 Terms
-              </a>
-              <a href="#" className="hover:text-[#E1E0CC] transition-colors">
+              </Link>
+              <Link to="/security" className="hover:text-[#E1E0CC] transition-colors">
                 Security
-              </a>
+              </Link>
+              <Link to="/about" className="hover:text-[#E1E0CC] transition-colors">
+                About
+              </Link>
             </nav>
           </div>
           <div className="text-[10px] text-gray-500 font-medium tracking-wide uppercase">
