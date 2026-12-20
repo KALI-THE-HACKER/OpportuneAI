@@ -224,7 +224,6 @@ function LandingPage() {
               src="https://cdn.luckylinux.dev/opportuneai-assets/saas-video.mp4"
               autoPlay
               loop
-              muted
               playsInline
               controls
               className="w-full aspect-video object-cover bg-black"
