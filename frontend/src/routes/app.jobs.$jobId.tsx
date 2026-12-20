@@ -20,9 +20,15 @@ import {
   User,
   Users,
   RefreshCw,
+  FileText,
+  Upload,
+  Download,
+  Eye,
+  X,
 } from "lucide-react";
 
-import { jobsApi, recordEvent } from "@/lib/api";
+import { jobsApi, recordEvent, resumeApi } from "@/lib/api";
+import type { ResumeExportFormat, TailorResumeResponse } from "@/lib/api/resume";
 import type { CompanyContact, Job } from "@/lib/mock/jobs";
 import { LoadingState, ErrorState, EmptyState } from "@/components/shared/state-views";
 import { MatchBadge } from "@/components/shared/job-card";
@@ -142,48 +148,224 @@ function JobDetailPage() {
 
   return (
     <>
-      <button
-        type="button"
-        onClick={handleGoBack}
-        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground mb-6 transition-colors cursor-pointer"
-      >
-        <ArrowLeft className="size-4" />
-        Go back
-      </button>
+      <div className="mb-5">
+        <button
+          type="button"
+          onClick={handleGoBack}
+          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+        >
+          <ArrowLeft className="size-4" />
+          Go back
+        </button>
+      </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-6">
-        {/* Main article */}
-        <article>
-          <header className="mb-7 pb-7 border-b border-border">
-            <div className="flex items-start gap-4">
-              {/* Company avatar */}
-              <div className="size-14 shrink-0 rounded-xl bg-surface border border-border grid place-items-center font-mono text-sm font-bold text-muted-foreground shadow-sm">
-                {job.company.slice(0, 2).toUpperCase()}
-              </div>
-              <div className="min-w-0 flex-1">
-                <h1 className="text-2xl font-semibold text-foreground tracking-tight leading-tight">
+      {/* Editorial Header */}
+      <header className="mb-6 pb-6 border-b border-border">
+        <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-5">
+          <div className="flex items-start gap-4 min-w-0">
+            {/* Company avatar */}
+            <div className="size-14 shrink-0 rounded-xl bg-surface border border-border grid place-items-center font-mono text-sm font-bold text-muted-foreground shadow-sm">
+              {job.company.slice(0, 2).toUpperCase()}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="text-xl sm:text-2xl font-semibold text-foreground tracking-tight leading-tight">
                   {job.title}
                 </h1>
-                <p className="text-sm text-muted-foreground mt-1.5">
-                  {job.company} · {job.location} · {job.workMode} · {job.type}
-                </p>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2">
-                  <span className="text-xs text-muted-foreground inline-flex items-center gap-1">
-                    <DollarSign className="size-3" />
-                    {formatSalary(job.salaryMin, job.salaryMax)}
-                  </span>
-                  <span className="text-xs text-muted-foreground inline-flex items-center gap-1">
-                    <Clock className="size-3" />
-                    Posted {timeAgo(job.postedAt)}
-                  </span>
-                  <span className="text-xs text-muted-foreground inline-flex items-center gap-1">
-                    <Briefcase className="size-3" />
-                    {job.experienceLevel}
-                  </span>
-                </div>
+                <MatchBadge score={job.matchScore} />
+              </div>
+              <p className="text-sm text-muted-foreground mt-1.5">
+                {job.company} · {job.location} · {job.workMode} · {job.type}
+              </p>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-2.5">
+                <span className="text-xs text-muted-foreground inline-flex items-center gap-1">
+                  <DollarSign className="size-3.5" />
+                  {formatSalary(job.salaryMin, job.salaryMax)}
+                </span>
+                <span className="text-xs text-muted-foreground inline-flex items-center gap-1">
+                  <Clock className="size-3.5" />
+                  Posted {timeAgo(job.postedAt)}
+                </span>
+                <span className="text-xs text-muted-foreground inline-flex items-center gap-1">
+                  <Briefcase className="size-3.5" />
+                  {job.experienceLevel}
+                </span>
               </div>
             </div>
-          </header>
+          </div>
+
+          {/* Primary Actions: Apply + Save (+ optional ContactOutreach alongside) */}
+          <div className="flex flex-col items-stretch sm:items-end gap-2.5 shrink-0">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+              <div>
+                {job.applied || apply.isSuccess ? (
+                  job.applyUrl ? (
+                    <a
+                      id="btn-apply-direct"
+                      href={job.applyUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="
+                        w-full sm:w-auto h-10 px-4 inline-flex items-center justify-center gap-2
+                        rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:ring-emerald-500/20 text-sm font-semibold
+                        hover:bg-emerald-100/70 dark:hover:bg-emerald-500/15
+                        transition-all duration-150 shadow-sm cursor-pointer
+                      "
+                    >
+                      <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400" />
+                      Applied
+                      <ExternalLink className="size-3.5 opacity-60 ml-0.5" />
+                    </a>
+                  ) : (
+                    <button
+                      id="btn-apply-tracked"
+                      disabled
+                      className="
+                        w-full sm:w-auto h-10 px-4 inline-flex items-center justify-center gap-2
+                        rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:ring-emerald-500/20 text-sm font-semibold
+                        transition-all duration-150 shadow-sm cursor-default
+                      "
+                    >
+                      <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400" />
+                      Applied
+                    </button>
+                  )
+                ) : job.applyUrl ? (
+                  <a
+                    id="btn-apply-direct"
+                    href={job.applyUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => apply.mutate()}
+                    className="
+                      w-full sm:w-auto h-10 px-5 inline-flex items-center justify-center gap-2
+                      rounded-lg bg-brand text-brand-foreground text-sm font-semibold
+                      border border-brand/80 hover:opacity-90
+                      transition-all duration-150 shadow-sm cursor-pointer
+                    "
+                  >
+                    <ExternalLink className="size-4" />
+                    Apply now
+                  </a>
+                ) : (
+                  <button
+                    id="btn-apply-tracked"
+                    onClick={() => apply.mutate()}
+                    disabled={apply.isPending}
+                    className="
+                      w-full sm:w-auto h-10 px-5 inline-flex items-center justify-center gap-2
+                      rounded-lg bg-brand text-brand-foreground text-sm font-semibold
+                      border border-brand/80 hover:opacity-90
+                      disabled:opacity-60 disabled:cursor-not-allowed
+                      transition-all duration-150 shadow-sm cursor-pointer
+                    "
+                  >
+                    {apply.isPending ? (
+                      <>
+                        <Loader2 className="size-4 animate-spin" />
+                        Applying…
+                      </>
+                    ) : (
+                      <>
+                        <Send className="size-4" />
+                        Apply now
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => save.mutate()}
+                disabled={save.isPending}
+                className="
+                  h-10 px-4 inline-flex items-center justify-center gap-2
+                  rounded-lg border border-border bg-surface text-sm font-medium
+                  hover:bg-card hover:border-foreground/20 shadow-sm
+                  disabled:opacity-60 disabled:cursor-not-allowed
+                  transition-all duration-150 cursor-pointer shrink-0
+                "
+              >
+                {save.isPending ? (
+                  <>
+                    <Loader2 className="size-4 animate-spin text-accent" />
+                    Saving…
+                  </>
+                ) : (
+                  <>
+                    <Bookmark
+                      className={`size-4 transition-all duration-200 ${job.saved ? "fill-accent text-accent" : ""}`}
+                    />
+                    {job.saved ? "Saved" : "Save for later"}
+                  </>
+                )}
+              </button>
+            </div>
+
+            {job.contactEmail && <ContactOutreach job={job} />}
+          </div>
+        </div>
+      </header>
+
+      {/* Main 2-Column Layout — Everything visible on the page */}
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_400px] gap-8 items-start">
+        {/* Left Column: AI Insight + Job Description + Custom Resume */}
+        <article>
+          {/* AI Insight card */}
+          <div className="p-5 bg-card border border-border rounded-xl shadow-card space-y-4 mb-7">
+            <div className="flex items-center gap-2">
+              <div className="size-7 grid place-items-center rounded-lg bg-accent/10 border border-accent/20">
+                <Sparkles className="size-3.5 text-accent" />
+              </div>
+              <h3 className="text-sm font-semibold">AI insight</h3>
+            </div>
+
+            {job.aiExplanation && (
+              <p className="text-sm text-foreground/85 leading-relaxed">{job.aiExplanation}</p>
+            )}
+
+            {(job.matchedSkills.length > 0 || job.missingSkills.length > 0) && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                {job.matchedSkills.length > 0 && (
+                  <div>
+                    <div className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground mb-2">
+                      Matched skills
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {job.matchedSkills.map((s) => (
+                        <span
+                          key={s}
+                          className="px-2 py-0.5 text-[10px] font-medium rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/20"
+                        >
+                          {s}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {job.missingSkills.length > 0 && (
+                  <div>
+                    <div className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground mb-2 flex items-center gap-1.5">
+                      <AlertTriangle className="size-3 text-amber-500" />
+                      Skill gaps
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {job.missingSkills.map((s) => (
+                        <span
+                          key={s}
+                          className="px-2 py-0.5 text-[10px] font-medium rounded-full bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-500/20"
+                        >
+                          {s}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
 
           <Section title="About the role">
             <p className="text-sm text-foreground/90 leading-relaxed">{job.description}</p>
@@ -223,195 +405,32 @@ function JobDetailPage() {
               ))}
             </div>
           </Section>
+
+          {/* Custom Resume Generator — full reading-column width */}
+          <div className="pt-2">
+            <CustomResumeCard job={job} />
+          </div>
         </article>
 
-        {/* Sticky sidebar */}
-        <aside className="space-y-4 lg:sticky lg:top-20 self-start">
-          {/* CTA card */}
-          <div className="p-5 bg-card border border-border rounded-xl shadow-card space-y-3">
-            <div className="flex items-center justify-between">
-              <MatchBadge score={job.matchScore} />
-              <span className="text-xs text-muted-foreground font-medium">
-                {job.experienceLevel}
-              </span>
-            </div>
+        {/* Right Sticky Column: Founders & Recruiting + Custom Email */}
+        <aside className="lg:sticky lg:top-20 self-start">
+          <div className="bg-card border border-border rounded-xl shadow-card divide-y divide-border">
+            <CompanyContactsCard
+              job={job}
+              selectedContact={selectedContact}
+              onSelectContact={setSelectedContact}
+              onContactsUpdated={(contacts) => {
+                qc.setQueryData<Job | undefined>(["job", jobId], (prev) =>
+                  prev ? { ...prev, contacts } : prev,
+                );
+                const firstWithEmail = contacts.find((c) => c.email) ?? contacts[0] ?? null;
+                if (firstWithEmail) {
+                  setSelectedContact(firstWithEmail);
+                }
+              }}
+            />
 
-            {/* Primary CTA: direct apply link > mailto contact > tracked apply button */}
-            {job.applied || apply.isSuccess ? (
-              job.applyUrl ? (
-                <a
-                  id="btn-apply-direct"
-                  href={job.applyUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="
-                    w-full h-10 inline-flex items-center justify-center gap-2
-                    rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:ring-emerald-500/20 text-sm font-semibold
-                    hover:bg-emerald-100/70 dark:hover:bg-emerald-500/15
-                    transition-all duration-150 shadow-sm cursor-pointer
-                  "
-                >
-                  <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400" />
-                  Applied
-                  <ExternalLink className="size-3.5 opacity-60 ml-0.5" />
-                </a>
-              ) : (
-                <button
-                  id="btn-apply-tracked"
-                  disabled
-                  className="
-                    w-full h-10 inline-flex items-center justify-center gap-2
-                    rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:ring-emerald-500/20 text-sm font-semibold
-                    transition-all duration-150 shadow-sm cursor-default
-                  "
-                >
-                  <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400" />
-                  Applied
-                </button>
-              )
-            ) : job.applyUrl ? (
-              <a
-                id="btn-apply-direct"
-                href={job.applyUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => apply.mutate()}
-                className="
-                  w-full h-10 inline-flex items-center justify-center gap-2
-                  rounded-lg bg-brand text-brand-foreground text-sm font-semibold
-                  border border-brand/80 hover:opacity-90
-                  transition-all duration-150 shadow-sm cursor-pointer
-                "
-              >
-                <ExternalLink className="size-4" />
-                Apply now
-              </a>
-            ) : job.contactEmail ? (
-              <ContactOutreach job={job} />
-            ) : (
-              <button
-                id="btn-apply-tracked"
-                onClick={() => apply.mutate()}
-                disabled={apply.isPending}
-                className="
-                  w-full h-10 inline-flex items-center justify-center gap-2
-                  rounded-lg bg-brand text-brand-foreground text-sm font-semibold
-                  border border-brand/80 hover:opacity-90
-                  disabled:opacity-60 disabled:cursor-not-allowed
-                  transition-all duration-150 shadow-sm cursor-pointer
-                "
-              >
-                {apply.isPending ? (
-                  <>
-                    <Loader2 className="size-4 animate-spin" />
-                    Applying…
-                  </>
-                ) : (
-                  <>
-                    <Send className="size-4" />
-                    Apply now
-                  </>
-                )}
-              </button>
-            )}
-
-            <button
-              onClick={() => save.mutate()}
-              disabled={save.isPending}
-              className="
-                w-full h-10 inline-flex items-center justify-center gap-2
-                rounded-lg border border-border bg-surface text-sm font-medium
-                hover:bg-card hover:border-foreground/20 shadow-sm
-                disabled:opacity-60 disabled:cursor-not-allowed
-                transition-all duration-150 cursor-pointer
-              "
-            >
-              {save.isPending ? (
-                <>
-                  <Loader2 className="size-4 animate-spin text-accent" />
-                  Saving…
-                </>
-              ) : (
-                <>
-                  <Bookmark
-                    className={`size-4 transition-all duration-200 ${job.saved ? "fill-accent text-accent" : ""}`}
-                  />
-                  {job.saved ? "Saved" : "Save for later"}
-                </>
-              )}
-            </button>
-          </div>
-
-          {/* Founders & Recruiting Contacts — available for every job */}
-          <CompanyContactsCard
-            job={job}
-            selectedContact={selectedContact}
-            onSelectContact={setSelectedContact}
-            onContactsUpdated={(contacts) => {
-              qc.setQueryData<Job | undefined>(["job", jobId], (prev) =>
-                prev ? { ...prev, contacts } : prev,
-              );
-              const firstWithEmail = contacts.find((c) => c.email) ?? contacts[0] ?? null;
-              if (firstWithEmail) {
-                setSelectedContact(firstWithEmail);
-              }
-            }}
-          />
-
-          {/* Custom Email Generator — available for every job */}
-          <CustomEmailCard job={job} selectedContact={selectedContact} />
-
-          {/* AI Insight card */}
-          <div className="p-5 bg-card border border-border rounded-xl shadow-card space-y-4">
-            <div className="flex items-center gap-2">
-              <div className="size-7 grid place-items-center rounded-lg bg-accent/10 border border-accent/20">
-                <Sparkles className="size-3.5 text-accent" />
-              </div>
-              <h3 className="text-sm font-semibold">AI insight</h3>
-            </div>
-
-            {job.aiExplanation && (
-              <p className="text-sm text-foreground/85 leading-relaxed">{job.aiExplanation}</p>
-            )}
-
-            {/* Matched skills */}
-            {job.matchedSkills.length > 0 && (
-              <div>
-                <div className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground mb-2">
-                  Matched skills
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {job.matchedSkills.map((s) => (
-                    <span
-                      key={s}
-                      className="px-2 py-0.5 text-[10px] font-medium rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/20"
-                    >
-                      {s}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Missing skills */}
-            {job.missingSkills.length > 0 && (
-              <div>
-                <div className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground mb-2 flex items-center gap-1.5">
-                  <AlertTriangle className="size-3 text-amber-500" />
-                  Skill gaps
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {job.missingSkills.map((s) => (
-                    <span
-                      key={s}
-                      className="px-2 py-0.5 text-[10px] font-medium rounded-full bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-500/20"
-                    >
-                      {s}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
+            <CustomEmailCard job={job} selectedContact={selectedContact} />
           </div>
         </aside>
       </div>
@@ -465,8 +484,7 @@ function CompanyContactsCard({
           ]
         : [];
 
-  const activeContact =
-    selectedContact ?? contacts.find((c) => c.email) ?? contacts[0] ?? null;
+  const activeContact = selectedContact ?? contacts.find((c) => c.email) ?? contacts[0] ?? null;
 
   async function handleDiscover(forceRefresh = false) {
     setIsDiscovering(true);
@@ -509,7 +527,7 @@ function CompanyContactsCard({
   }
 
   return (
-    <div className="p-5 bg-card border border-border rounded-xl shadow-card space-y-3">
+    <div className="p-5 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <div className="size-7 grid place-items-center rounded-lg bg-accent/10 border border-accent/20">
@@ -561,7 +579,8 @@ function CompanyContactsCard({
       ) : (
         <div className="space-y-2">
           {contacts.map((contact) => {
-            const isSelected = activeContact?.id === contact.id && activeContact?.email === contact.email;
+            const isSelected =
+              activeContact?.id === contact.id && activeContact?.email === contact.email;
             const displayName = contact.name || contact.role || "Hiring Contact";
             return (
               <div
@@ -673,12 +692,7 @@ function CustomEmailCard({
     setIsGenerating(true);
     setError(null);
     try {
-      const res = await jobsApi.generateOutreach(
-        job.id,
-        targetName,
-        targetRole,
-        customInfo,
-      );
+      const res = await jobsApi.generateOutreach(job.id, targetName, targetRole, customInfo);
       setGeneratedSubject(res.subject);
       setGeneratedBody(res.body);
     } catch {
@@ -698,7 +712,7 @@ function CustomEmailCard({
   }
 
   return (
-    <div id="custom-email-card" className="p-5 bg-card border border-border rounded-xl shadow-card space-y-3">
+    <div id="custom-email-card" className="p-5 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <div className="size-7 grid place-items-center rounded-lg bg-accent/10 border border-accent/20">
@@ -901,81 +915,70 @@ function ContactOutreach({ job }: { job: import("@/lib/mock/jobs").Job }) {
   }
 
   return (
-    <div className="space-y-2.5">
-      {/* Primary Mailto Action */}
-      <a
-        id="btn-contact-email"
-        href={mailtoHref}
-        className="
-          w-full h-10 inline-flex items-center justify-center gap-2
-          rounded-lg bg-brand text-brand-foreground text-sm font-semibold
-          border border-brand/80 hover:opacity-90
-          transition-all duration-150 shadow-sm cursor-pointer
-        "
-      >
-        <Mail className="size-4" />
-        Email {job.contactRole ? job.contactRole : "Recruiter"}
-      </a>
+    <div className="space-y-1.5">
+      <div className="flex flex-wrap items-center gap-2">
+        {/* Primary Mailto Action */}
+        <a
+          id="btn-contact-email"
+          href={mailtoHref}
+          className="
+            h-10 px-4 inline-flex items-center justify-center gap-2
+            rounded-lg bg-brand text-brand-foreground text-sm font-semibold
+            border border-brand/80 hover:opacity-90
+            transition-all duration-150 shadow-sm cursor-pointer
+          "
+        >
+          <Mail className="size-4" />
+          Email {job.contactRole ? job.contactRole : "Recruiter"}
+        </a>
 
-      {/* AI Generate Personalized Pitch Button */}
-      <button
-        id="btn-generate-outreach"
-        type="button"
-        onClick={handleGenerateEmail}
-        disabled={isGenerating}
-        className="
-          w-full h-9 inline-flex items-center justify-center gap-2
-          rounded-lg bg-accent/10 hover:bg-accent/20 text-accent text-xs font-semibold
-          border border-accent/30 transition-all duration-150 cursor-pointer disabled:opacity-50
-        "
-      >
-        {isGenerating ? (
-          <>
-            <Loader2 className="size-3.5 animate-spin" />
-            Crafting tailored pitch...
-          </>
-        ) : (
-          <>
-            <Sparkles className="size-3.5" />
-            Generate tailored email with AI
-          </>
-        )}
-      </button>
-
-      {/* Contact Card */}
-      <div className="p-3 bg-surface border border-border rounded-lg flex items-start gap-2.5">
-        <div className="size-7 shrink-0 grid place-items-center rounded-full bg-accent/10 border border-accent/20 mt-0.5">
-          <User className="size-3.5 text-accent" />
-        </div>
-        <div className="min-w-0 flex-1">
-          {job.contactName && (
-            <p className="text-xs font-semibold text-foreground truncate">{job.contactName}</p>
+        {/* AI Generate Personalized Pitch Button */}
+        <button
+          id="btn-generate-outreach"
+          type="button"
+          onClick={handleGenerateEmail}
+          disabled={isGenerating}
+          className="
+            h-10 px-3.5 inline-flex items-center justify-center gap-1.5
+            rounded-lg bg-accent/10 hover:bg-accent/20 text-accent text-xs font-semibold
+            border border-accent/30 transition-all duration-150 cursor-pointer disabled:opacity-50
+          "
+        >
+          {isGenerating ? (
+            <>
+              <Loader2 className="size-3.5 animate-spin" />
+              Crafting…
+            </>
+          ) : (
+            <>
+              <Sparkles className="size-3.5" />
+              AI Email
+            </>
           )}
-          {job.contactRole && (
-            <p className="text-[11px] text-muted-foreground truncate">{job.contactRole}</p>
-          )}
-          <div className="flex items-center gap-1.5 mt-1">
-            <p className="text-[11px] text-foreground/70 truncate flex-1">{job.contactEmail}</p>
-            <button
-              id="btn-copy-email"
-              type="button"
-              onClick={copyEmail}
-              className="shrink-0 p-0.5 rounded hover:bg-accent/10 transition-colors cursor-pointer"
-              title="Copy email"
-            >
-              {copied ? (
-                <Check className="size-3 text-emerald-500" />
-              ) : (
-                <Copy className="size-3 text-muted-foreground" />
-              )}
-            </button>
-          </div>
-        </div>
+        </button>
       </div>
 
-      <p className="text-[10px] text-muted-foreground text-center">
-        Contact discovered by AI · verify before reaching out
-      </p>
+      {/* Compact discovered contact chip */}
+      <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+        <User className="size-3 text-accent shrink-0" />
+        <span className="truncate font-medium text-foreground/80">
+          {job.contactName ? `${job.contactName} · ` : ""}
+          {job.contactEmail}
+        </span>
+        <button
+          id="btn-copy-email"
+          type="button"
+          onClick={copyEmail}
+          className="shrink-0 p-0.5 rounded hover:bg-accent/10 transition-colors cursor-pointer"
+          title="Copy email"
+        >
+          {copied ? (
+            <Check className="size-3 text-emerald-500" />
+          ) : (
+            <Copy className="size-3 text-muted-foreground" />
+          )}
+        </button>
+      </div>
 
       {/* Generated Email Preview Modal */}
       {showModal && (
@@ -1050,6 +1053,360 @@ function ContactOutreach({ job }: { job: import("@/lib/mock/jobs").Job }) {
                 <Send className="size-3.5" />
                 Open Email Client
               </a>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Custom tailored resume generator card available for every job. */
+function CustomResumeCard({ job }: { job: Job }) {
+  const qc = useQueryClient();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [customInstructions, setCustomInstructions] = useState("");
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [downloadingFmt, setDownloadingFmt] = useState<ResumeExportFormat | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<TailorResumeResponse | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [showPreview, setShowPreview] = useState(false);
+
+  const profileResumeQ = useQuery({
+    queryKey: ["resume"],
+    queryFn: () => resumeApi.get(),
+  });
+
+  const profileResume = profileResumeQ.data;
+  const hasBaseResume = Boolean(selectedFile || profileResume?.fileName);
+
+  async function handleGenerateResume() {
+    if (!hasBaseResume) {
+      setError("Please upload your previous resume (PDF, DOCX, or TXT) first.");
+      return;
+    }
+
+    setIsGenerating(true);
+    setError(null);
+    try {
+      const res = await resumeApi.tailor({
+        jobId: job.id,
+        customInstructions,
+        file: selectedFile,
+      });
+      setResult(res);
+      if (selectedFile && !profileResume?.fileName) {
+        void qc.invalidateQueries({ queryKey: ["resume"] });
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to generate custom resume. Please try again.",
+      );
+    } finally {
+      setIsGenerating(false);
+    }
+  }
+
+  async function handleDownload(format: ResumeExportFormat) {
+    if (!result) return;
+    setDownloadingFmt(format);
+    setError(null);
+    try {
+      const blob = await resumeApi.downloadTailored({
+        resume: result.resume,
+        format,
+        company: job.company,
+        jobTitle: job.title,
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const safeCompany = job.company.replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 32) || "Company";
+      const safeTitle = job.title.replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 32) || "Role";
+      a.href = url;
+      a.download = `Resume_${safeCompany}_${safeTitle}.${format}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : `Failed to download ${format.toUpperCase()}.`);
+    } finally {
+      setDownloadingFmt(null);
+    }
+  }
+
+  function handleCopyText() {
+    if (!result) return;
+    void navigator.clipboard.writeText(result.plainText).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  }
+
+  return (
+    <div
+      id="custom-resume-card"
+      className="p-5 bg-card border border-border rounded-xl shadow-card space-y-3"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <div className="size-7 grid place-items-center rounded-lg bg-accent/10 border border-accent/20">
+            <FileText className="size-3.5 text-accent" />
+          </div>
+          <h3 className="text-sm font-semibold">Custom resume</h3>
+        </div>
+        {result && (
+          <button
+            type="button"
+            onClick={handleGenerateResume}
+            disabled={isGenerating}
+            className="text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer disabled:opacity-50"
+          >
+            {isGenerating ? "Regenerating…" : "Regenerate"}
+          </button>
+        )}
+      </div>
+
+      {/* Previous Resume Source */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0] ?? null;
+          setSelectedFile(file);
+          setError(null);
+        }}
+      />
+
+      {selectedFile ? (
+        <div className="px-2.5 py-2 rounded-lg bg-surface border border-border text-[11px] flex items-center justify-between gap-2">
+          <div className="min-w-0 flex items-center gap-1.5">
+            <FileText className="size-3.5 text-accent shrink-0" />
+            <span className="truncate font-medium text-foreground">{selectedFile.name}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedFile(null);
+              if (fileInputRef.current) fileInputRef.current.value = "";
+            }}
+            className="text-muted-foreground hover:text-foreground shrink-0 cursor-pointer"
+            title="Clear uploaded file"
+          >
+            <X className="size-3.5" />
+          </button>
+        </div>
+      ) : profileResume?.fileName ? (
+        <div className="px-2.5 py-2 rounded-lg bg-surface border border-border text-[11px] flex items-center justify-between gap-2">
+          <div className="min-w-0 flex items-center gap-1.5">
+            <CheckCircle2 className="size-3.5 text-emerald-500 shrink-0" />
+            <span className="truncate text-muted-foreground">
+              Using <span className="text-foreground font-medium">{profileResume.fileName}</span>
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="text-[11px] font-medium text-accent hover:underline shrink-0 cursor-pointer"
+          >
+            Replace
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          className="w-full p-3 rounded-lg border border-dashed border-accent/40 bg-accent/5 hover:bg-accent/10 transition-colors flex flex-col items-center justify-center gap-1 text-center cursor-pointer"
+        >
+          <Upload className="size-4 text-accent" />
+          <span className="text-xs font-medium text-foreground">Upload your previous resume</span>
+          <span className="text-[10px] text-muted-foreground">PDF, DOCX, or TXT (max 5 MB)</span>
+        </button>
+      )}
+
+      {/* Custom instructions input */}
+      <div>
+        <label
+          htmlFor="input-custom-resume-instructions"
+          className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground block mb-1.5"
+        >
+          Custom instructions
+        </label>
+        <textarea
+          id="input-custom-resume-instructions"
+          rows={3}
+          value={customInstructions}
+          onChange={(e) => setCustomInstructions(e.target.value)}
+          placeholder="e.g. Emphasize distributed systems & FastAPI, highlight my SaaS project, keep it concise..."
+          maxLength={2000}
+          className="w-full p-2.5 text-xs bg-surface border border-border rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:border-accent resize-none leading-relaxed"
+        />
+      </div>
+
+      {error && <p className="text-xs text-destructive">{error}</p>}
+
+      {!result ? (
+        <button
+          id="btn-generate-custom-resume"
+          type="button"
+          onClick={handleGenerateResume}
+          disabled={isGenerating || !hasBaseResume}
+          className="
+            w-full h-10 inline-flex items-center justify-center gap-2
+            rounded-lg bg-accent/10 hover:bg-accent/20 text-accent text-sm font-semibold
+            border border-accent/30 transition-all duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed
+          "
+        >
+          {isGenerating ? (
+            <>
+              <Loader2 className="size-4 animate-spin" />
+              Tailoring resume…
+            </>
+          ) : (
+            <>
+              <Sparkles className="size-4" />
+              Generate custom resume
+            </>
+          )}
+        </button>
+      ) : (
+        <div className="space-y-2.5 pt-2 border-t border-border">
+          {result.resume.tailoring_notes.length > 0 && (
+            <div className="p-2.5 rounded-lg bg-surface border border-border space-y-1">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                Tailored for {job.company}
+              </div>
+              <ul className="space-y-1">
+                {result.resume.tailoring_notes.map((note, idx) => (
+                  <li
+                    key={idx}
+                    className="text-[11px] text-foreground/85 leading-snug flex gap-1.5"
+                  >
+                    <span className="text-accent">•</span>
+                    <span>{note}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {/* Export buttons: PDF, DOCX, TXT */}
+          <div className="grid grid-cols-3 gap-1.5">
+            {(["pdf", "docx", "txt"] as const).map((fmt) => (
+              <button
+                key={fmt}
+                type="button"
+                onClick={() => handleDownload(fmt)}
+                disabled={downloadingFmt !== null}
+                className="h-9 inline-flex items-center justify-center gap-1 rounded-lg bg-brand text-brand-foreground text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50"
+              >
+                {downloadingFmt === fmt ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  <Download className="size-3.5" />
+                )}
+                {fmt.toUpperCase()}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              onClick={() => setShowPreview(true)}
+              className="h-8 inline-flex items-center justify-center gap-1.5 rounded-lg border border-border hover:bg-surface text-xs font-medium text-foreground transition-colors cursor-pointer"
+            >
+              <Eye className="size-3.5 text-muted-foreground" />
+              Preview
+            </button>
+            <button
+              type="button"
+              onClick={handleCopyText}
+              className="h-8 inline-flex items-center justify-center gap-1.5 rounded-lg border border-border hover:bg-surface text-xs font-medium text-foreground transition-colors cursor-pointer"
+            >
+              {copied ? (
+                <>
+                  <Check className="size-3.5 text-emerald-500" />
+                  Copied!
+                </>
+              ) : (
+                <>
+                  <Copy className="size-3.5 text-muted-foreground" />
+                  Copy Text
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Preview Modal */}
+      {showPreview && result && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-xs"
+          onClick={() => setShowPreview(false)}
+        >
+          <div
+            className="w-full max-w-2xl max-h-[85vh] bg-card border border-border rounded-2xl shadow-xl flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-3.5 border-b border-border flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <h4 className="text-sm font-semibold truncate">
+                  Tailored Resume — {job.title} at {job.company}
+                </h4>
+                <p className="text-[11px] text-muted-foreground truncate">
+                  Based on {result.sourceFileName}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPreview(false)}
+                className="p-1 rounded-lg hover:bg-surface text-muted-foreground hover:text-foreground cursor-pointer"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <div className="p-5 overflow-y-auto flex-1">
+              <pre className="whitespace-pre-wrap font-sans text-xs leading-relaxed text-foreground">
+                {result.plainText}
+              </pre>
+            </div>
+
+            <div className="px-5 py-3 border-t border-border flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={handleCopyText}
+                className="h-8 px-3 inline-flex items-center gap-1.5 rounded-lg border border-border hover:bg-surface text-xs font-medium cursor-pointer"
+              >
+                {copied ? (
+                  <Check className="size-3.5 text-emerald-500" />
+                ) : (
+                  <Copy className="size-3.5" />
+                )}
+                {copied ? "Copied!" : "Copy Text"}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDownload("pdf")}
+                className="h-8 px-3 inline-flex items-center gap-1.5 rounded-lg bg-brand text-brand-foreground text-xs font-semibold hover:opacity-90 cursor-pointer"
+              >
+                <Download className="size-3.5" />
+                Download PDF
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDownload("docx")}
+                className="h-8 px-3 inline-flex items-center gap-1.5 rounded-lg bg-accent/15 text-accent border border-accent/30 text-xs font-semibold hover:bg-accent/25 cursor-pointer"
+              >
+                <Download className="size-3.5" />
+                Download DOCX
+              </button>
             </div>
           </div>
         </div>

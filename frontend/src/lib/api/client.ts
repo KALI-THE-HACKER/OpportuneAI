@@ -92,3 +92,35 @@ export async function apiCall<T>(path: string, options: RequestInit = {}): Promi
     throw new ApiError(500, error instanceof Error ? error.message : "Network error");
   }
 }
+
+export async function apiBlobCall(path: string, options: RequestInit = {}): Promise<Blob> {
+  const headers = new Headers(options.headers || {});
+
+  if (authToken) {
+    headers.set("Authorization", `Bearer ${authToken}`);
+  }
+
+  if (options.body && typeof options.body === "string" && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+
+  const url = `${BASE_URL}${path.startsWith("/") ? "" : "/"}${path}`;
+
+  const response = await fetch(url, {
+    ...options,
+    headers,
+  });
+
+  if (!response.ok) {
+    let message = "Download failed";
+    try {
+      const errData = await response.json();
+      message = String(errData.detail || errData.message || message);
+    } catch {
+      // Ignore non-JSON error body
+    }
+    throw new ApiError(response.status, message);
+  }
+
+  return response.blob();
+}

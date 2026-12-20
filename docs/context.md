@@ -150,3 +150,8 @@ The application runs a divided architecture:
 ### Multi-Contact Founder & HR Discovery (`ContactFinderAgent`)
 - **Pipeline**: `ContactFinderAgent.find_all()` resolves the company's root domain, queries DuckDuckGo (`ddgs`) for Founders/Leadership and HR/Recruiters, scrapes `/team`, `/about`, and `/contact` (via `httpx` with Firecrawl `V1FirecrawlApp` fallback), extracts up to 5 categorized contacts (`founder`, `hr`, `recruiter`, `general`) via Gemini, validates email domains via `dnspython` MX lookup, and persists multiple rows per company in `company_contacts`.
 - **Execution**: Runs automatically in `ai_worker.py` for every newly processed job and on-demand via `POST /api/jobs/{job_id}/contacts/discover`.
+
+## Per-Job Custom Resume Generator (`ai/agents/resume_tailor.py` & `resume/generators/renderer.py`)
+- **Tailoring Agent**: `generate_tailored_resume()` synthesizes the user's parsed previous resume (`User.resume_text` or an inline PDF/DOCX/TXT upload), OpportuneAI profile attributes, target `ProcessedJob` details, and optional custom instructions into a structured `TailoredResume` schema.
+- **Multi-Format Export**: `render_resume_pdf()` (PyMuPDF `Story`), `render_resume_docx()` (`python-docx`), and `render_resume_text()` generate downloadable ATS-friendly resumes via `POST /api/resume/tailor` and `POST /api/resume/tailor/download`.
+- **Frontend UI**: `CustomResumeCard` on `/app/jobs/$jobId` auto-detects the user's profile resume (or prompts for upload), accepts custom instructions, previews the tailored text, and downloads PDF, DOCX, or TXT.

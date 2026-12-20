@@ -457,4 +457,10 @@
 - Enabled contact discovery for every newly processed job in `backend/workers/ai_worker.py` and added `GET /api/jobs/{job_id}/contacts` and `POST /api/jobs/{job_id}/contacts/discover`.
 - Updated `frontend/src/routes/app.jobs.$jobId.tsx` with a **Founders & Recruiting** card allowing contact selection, email copying, on-demand discovery/refresh, and targeted outreach generation.
 
-*Last updated: 2026-12-17*
+### Per-Job Custom Resume Tailoring & Export (2026-12-18)
+- Added `backend/ai/agents/resume_tailor.py` (`TailoredResume` schema + `generate_tailored_resume`) combining parsed previous resume, `User` profile, `ProcessedJob`, and custom instructions.
+- Added `backend/resume/extractors/text_extractor.py` (PDF, DOCX, TXT/MD extraction) and `backend/resume/generators/renderer.py` (PDF via `pymupdf.Story`, DOCX via `python-docx`, and plain text).
+- Added `POST /api/resume/tailor` and `POST /api/resume/tailor/download` in `backend/routes/resume.py`.
+- Added `CustomResumeCard` on `frontend/src/routes/app.jobs.$jobId.tsx` and `resumeApi.tailor` / `resumeApi.downloadTailored` in `frontend/src/lib/api/resume.ts`.
+
+*Last updated: 2026-12-18*

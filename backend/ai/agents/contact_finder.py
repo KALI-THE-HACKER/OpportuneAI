@@ -20,6 +20,7 @@ import dns.resolver
 import httpx
 from bs4 import BeautifulSoup
 from ddgs import DDGS
+from ddgs.exceptions import DDGSException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -48,20 +49,33 @@ _JOB_BOARDS = {
     "jobs.lever.co",
 }
 
-_NON_COMPANY_DOMAINS = _JOB_BOARDS | {
-    "facebook.com",
-    "twitter.com",
-    "x.com",
-    "instagram.com",
-    "youtube.com",
-    "crunchbase.com",
-    "wikipedia.org",
-    "github.com",
-    "bloomberg.com",
-    "forbes.com",
-    "techcrunch.com",
-    "pitchbook.com",
+_PLACEHOLDER_DOMAINS = {
+    "example.com",
+    "example.org",
+    "example.net",
+    "test.com",
+    "localhost",
+    "127.0.0.1",
 }
+
+_NON_COMPANY_DOMAINS = (
+    _JOB_BOARDS
+    | _PLACEHOLDER_DOMAINS
+    | {
+        "facebook.com",
+        "twitter.com",
+        "x.com",
+        "instagram.com",
+        "youtube.com",
+        "crunchbase.com",
+        "wikipedia.org",
+        "github.com",
+        "bloomberg.com",
+        "forbes.com",
+        "techcrunch.com",
+        "pitchbook.com",
+    }
+)
 
 _SCRAPE_HEADERS = {
     "User-Agent": (
@@ -92,6 +106,16 @@ async def _ddg_search_results(query: str, max_results: int = 6) -> list[dict]:
             len(res),
         )
         return res
+    except DDGSException as exc:
+        if "no results found" in str(exc).lower():
+            logger.info("[ContactFinder] DDGS query=%r -> 0 result(s)", query)
+        else:
+            logger.warning(
+                "[ContactFinder] DuckDuckGo search failed for query %r: %s",
+                query,
+                exc,
+            )
+        return []
     except Exception as exc:
         logger.warning(
             "[ContactFinder] DuckDuckGo search failed for query %r: %s",
@@ -128,12 +152,16 @@ async def _ddg_search(query: str, max_snippets: int = 8) -> list[str]:
 # ---------------------------------------------------------------------------
 
 
+def _is_non_company_host(host: str) -> bool:
+    return any(skip in host for skip in _NON_COMPANY_DOMAINS)
+
+
 def _extract_domain(job_link: str, company_name: str) -> str | None:
     """Return the root domain from the job link or infer it from company name."""
     if job_link:
         parsed = urlparse(job_link)
         host = (parsed.netloc or "").lower().removeprefix("www.")
-        if host and not any(board in host for board in _JOB_BOARDS):
+        if host and not _is_non_company_host(host):
             return host
 
     slug = re.sub(r"[^a-z0-9]", "", company_name.lower())
@@ -147,7 +175,7 @@ async def _resolve_company_domain(company_name: str, job_link: str = "") -> str 
     if job_link:
         parsed = urlparse(job_link)
         host = (parsed.netloc or "").lower().removeprefix("www.")
-        if host and not any(board in host for board in _JOB_BOARDS):
+        if host and not _is_non_company_host(host):
             return host
 
     if not company_name.strip():
@@ -161,7 +189,7 @@ async def _resolve_company_domain(company_name: str, job_link: str = "") -> str 
         if not href:
             continue
         host = (urlparse(href).netloc or "").lower().removeprefix("www.")
-        if host and not any(skip in host for skip in _NON_COMPANY_DOMAINS):
+        if host and not _is_non_company_host(host):
             return host
 
     return _extract_domain(job_link, company_name)
@@ -280,7 +308,7 @@ async def _scrape_company_pages(domain: str) -> list[str]:
 
 async def _mx_valid(domain: str) -> bool:
     """Return True if the domain has at least one DNS MX record (async-safe)."""
-    if not domain:
+    if not domain or _is_non_company_host(domain.lower()):
         return False
     try:
 

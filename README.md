@@ -21,6 +21,19 @@ OpportuneAI is an end-to-end AI-powered job discovery and application tracking p
 
 ---
 
+## ✨ Key Features
+
+- **Automated Job Discovery**: Aggregates and deduplicates job listings from LinkedIn, Naukri, Wellfound, and RemoteOK with AI-extracted skills, salary, experience, deadlines, and direct apply links.
+- **Resume Parsing & Profile Intelligence**: Upload your PDF resume to extract skills, experience level, and career summary, powering personalized job matching and skill-gap insights.
+- **Hybrid AI Job Matching**: Ranks jobs using semantic `pgvector` similarity combined with structured scoring across skills, roles, location, and experience.
+- **Founder, HR & Recruiting Email Finder**: Discovers verified email addresses of company founders, HR, and recruiters for every job posting via DuckDuckGo (`ddgs`), company `/team` & `/about` scraping, Gemini synthesis, and DNS MX validation.
+- **Custom AI Cold Email Generator**: Generates tailored outreach emails using your profile, resume skills, and custom notes, with one-click copy and pre-filled Gmail / `mailto:` compose links.
+- **Per-Job Custom Resume Generator (PDF, DOCX & TXT)**: Generates an ATS-friendly, job-tailored resume for any listing using your uploaded/parsed previous resume (PDF, DOCX, or TXT), OpportuneAI profile, and custom instructions, complete with tailoring notes, live preview, and one-click PDF, DOCX, and plain-text downloads.
+- **Application & Saved Job Tracking**: Bookmark roles, track applied jobs, and manage your job search pipeline from a unified dashboard.
+- **Smart Job Alerts & Notifications**: Real-time activity feed and configurable email alerts for high-match opportunities.
+
+---
+
 ## 🏛️ System Architecture
 
 ```mermaid
