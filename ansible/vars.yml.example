@@ -5,7 +5,7 @@
 app_name: opportuneai
 deploy_dir: /opt/opportuneai
 deploy_user: root
-app_port: 80
+# app_port is set in inventory.ini (defaults to 80 if unset)
 
 # Source synchronization:
 # 'local_sync': synchronizes local repository files to target server via rsync
@@ -23,4 +23,4 @@ docker_compose_cmd: "docker compose"
 # Health check settings
 healthcheck_retries: 20
 healthcheck_delay: 5
-healthcheck_url: "http://127.0.0.1:{{ app_port }}/health"
+healthcheck_url: "http://127.0.0.1:{{ app_port | default(80) }}/health"

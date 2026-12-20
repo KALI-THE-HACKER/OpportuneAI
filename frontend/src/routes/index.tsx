@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, BookOpen, Check, Play } from "lucide-react";
 import { motion, useInView } from "framer-motion";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import {
   WordsPullUp,
   WordsPullUpMultiStyle,
@@ -31,6 +31,21 @@ export const Route = createFileRoute("/")({
 function LandingPage() {
   const gridRef = useRef<HTMLDivElement>(null);
   const isGridInView = useInView(gridRef, { once: true, margin: "-100px" });
+  const saasVideoRef = useRef<HTMLVideoElement>(null);
+  const isSaasVideoInView = useInView(saasVideoRef, { amount: 0.35 });
+
+  useEffect(() => {
+    const video = saasVideoRef.current;
+    if (!video) return;
+
+    if (isSaasVideoInView) {
+      void video.play().catch(() => {
+        // Browsers may block unmuted autoplay before user interaction; controls remain available
+      });
+    } else {
+      video.pause();
+    }
+  }, [isSaasVideoInView]);
 
   const aboutSegments = [
     { text: "We built OpportuneAI, ", className: "font-normal text-[#E1E0CC]" },
@@ -221,11 +236,12 @@ function LandingPage() {
             </div>
 
             <video
+              ref={saasVideoRef}
               src="https://cdn.luckylinux.dev/opportuneai-assets/saas-video.mp4"
-              autoPlay
               loop
               playsInline
               controls
+              preload="metadata"
               className="w-full aspect-video object-cover bg-black"
             />
           </motion.div>

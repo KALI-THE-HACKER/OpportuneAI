@@ -39,7 +39,7 @@ export const TECHNICAL_DOCS: TechnicalDoc[] = [
     shortTitle: "Hybrid AI Job Matching",
     category: "Search & Ranking",
     readTime: "7 min read",
-    heroImage: "/docs/hybrid-matching.jpg",
+    heroImage: "https://cdn.luckylinux.dev/opportuneai-assets/hybrid-matching.jpg",
     summary:
       "How OpportuneAI combines 768-dimensional pgvector semantic retrieval with a deterministic 5-axis ScoringEngine and Redis-backed zero-N+1 pagination.",
     problemStatement:
@@ -156,7 +156,7 @@ EXPERIENCE_WEIGHT = 10.0
     shortTitle: "Per-Job Custom Resume Generator",
     category: "Document AI",
     readTime: "6 min read",
-    heroImage: "/docs/custom-resume.jpg",
+    heroImage: "https://cdn.luckylinux.dev/opportuneai-assets/custom-resume.jpg",
     summary:
       "Synthesizing an ATS-friendly, strictly truthful resume tailored to any job posting—rendered deterministically into PDF, DOCX, and plain text from one JSON schema.",
     problemStatement:
@@ -225,7 +225,7 @@ EXPERIENCE_WEIGHT = 10.0
     shortTitle: "Founder & Recruiter Finder",
     category: "Autonomous Agents",
     readTime: "6 min read",
-    heroImage: "/docs/contact-finder.jpg",
+    heroImage: "https://cdn.luckylinux.dev/opportuneai-assets/contact-finder.jpg",
     summary:
       "How an autonomous multi-step agent resolves company domains, scrapes leadership and team pages, synthesizes up to 5 contacts with Gemini, and verifies deliverability via DNS MX.",
     problemStatement:
@@ -282,7 +282,7 @@ EXPERIENCE_WEIGHT = 10.0
     shortTitle: "AI Cold Outreach Generator",
     category: "Generative AI",
     readTime: "5 min read",
-    heroImage: "/docs/cold-outreach.jpg",
+    heroImage: "https://cdn.luckylinux.dev/opportuneai-assets/cold-outreach.jpg",
     summary:
       "Turning candidate skills, resume highlights, and job requirements into concise 100–160 word cold emails with prompt-injection isolation and one-click Gmail/mailto delivery.",
     problemStatement:
@@ -341,7 +341,7 @@ EXPERIENCE_WEIGHT = 10.0
     shortTitle: "Job Ingestion & Enrichment",
     category: "Ingestion & Pipeline",
     readTime: "9 min read",
-    heroImage: "/docs/jobs-data-ingestion.jpg",
+    heroImage: "https://cdn.luckylinux.dev/opportuneai-assets/jobs-data-ingestion.jpg",
     summary:
       "How OpportuneAI ingests live jobs from LinkedIn, Naukri, Wellfound, and RemoteOK using Obscura CDP stealth browsers, SHA-256 deduplication, distributed Redis locks, and a pooled Gemini 2.5 Flash enrichment pipeline.",
     problemStatement:
@@ -450,7 +450,7 @@ EXPERIENCE_WEIGHT = 10.0
     shortTitle: "OpportuneAI System Design",
     category: "Architecture",
     readTime: "10 min read",
-    heroImage: "/docs/system-design.jpg",
+    heroImage: "https://cdn.luckylinux.dev/opportuneai-assets/system-design.jpg",
     summary:
       "A deep dive into OpportuneAI's distributed architecture—highlighting our Redis caching layer, event-driven feed invalidation, distributed locks, and multi-queue RQ worker topology.",
     problemStatement:
