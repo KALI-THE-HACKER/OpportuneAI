@@ -34,10 +34,15 @@
 
     - name: Add Docker repository to APT sources (Debian/Ubuntu)
       when: ansible_os_family == "Debian"
-      ansible.builtin.apt_repository:
-        repo: "deb [arch={{ ansible_architecture | replace('x86_64', 'amd64') | replace('aarch64', 'arm64') }} signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/{{ ansible_distribution | lower }} {{ ansible_distribution_release }} stable"
+      ansible.builtin.deb822_repository:
+        name: docker
+        types: deb
+        uris: "https://download.docker.com/linux/{{ ansible_distribution | lower }}"
+        suites: "{{ ansible_distribution_release }}"
+        components: stable
+        architectures: "{{ ansible_architecture | replace('x86_64', 'amd64') | replace('aarch64', 'arm64') }}"
+        signed_by: /etc/apt/keyrings/docker.asc
         state: present
-        filename: docker
 
     - name: Install Docker Engine and Docker Compose plugin (Debian/Ubuntu)
       when: ansible_os_family == "Debian"
@@ -84,13 +89,18 @@
         rsync_opts:
           - "--exclude=.git"
           - "--exclude=backend/venv"
-          - "--exclude=backend/__pycache__"
+          - "--exclude=backend/.venv"
+          - "--exclude=backend/.wheelhouse"
+          - "--exclude=**/__pycache__"
+          - "--exclude=*.pyc"
           - "--exclude=backend/.pytest_cache"
           - "--exclude=backend/.ruff_cache"
           - "--exclude=backend/logs"
           - "--exclude=backend/certs"
           - "--exclude=frontend/node_modules"
           - "--exclude=frontend/.output"
+          - "--exclude=frontend/.nitro"
+          - "--exclude=frontend/.tanstack"
           - "--exclude=frontend/dist"
           - "--exclude=.DS_Store"
 
@@ -119,6 +129,7 @@
           Type=oneshot
           RemainAfterExit=yes
           WorkingDirectory={{ deploy_dir }}
+          Environment="PORT={{ app_port | default(80) }}"
           ExecStart=/usr/bin/docker compose up -d --remove-orphans
           ExecStop=/usr/bin/docker compose down
           ExecReload=/usr/bin/docker compose restart
@@ -143,11 +154,15 @@
       command: docker compose build
       args:
         chdir: "{{ deploy_dir }}"
+      environment:
+        PORT: "{{ app_port | default(80) }}"
 
     - name: Start container stack via Docker Compose
       command: docker compose up -d --remove-orphans
       args:
         chdir: "{{ deploy_dir }}"
+      environment:
+        PORT: "{{ app_port | default(80) }}"
 
     - name: Run Alembic database migrations in backend container
       when: run_migrations | bool
