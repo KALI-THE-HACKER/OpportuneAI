@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, Check } from "lucide-react";
+import { ArrowRight, BookOpen, Check, Play } from "lucide-react";
 import { motion, useInView } from "framer-motion";
 import { useRef } from "react";
 import {
@@ -7,6 +7,7 @@ import {
   WordsPullUpMultiStyle,
   ScrollRevealText,
 } from "@/components/shared/words-pull-up";
+import { TECHNICAL_DOCS } from "@/data/documentation";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -181,6 +182,55 @@ function LandingPage() {
             className="text-[#DEDBC8] text-xs sm:text-sm md:text-base max-w-2xl mx-auto text-center leading-relaxed mt-12"
           />
         </motion.div>
+      </section>
+
+      {/* SECTION 2.5: PRODUCT DEMO VIDEO */}
+      <section id="demo" className="bg-black py-16 sm:py-24 px-6 relative overflow-hidden">
+        <div className="max-w-6xl mx-auto relative z-10">
+          <div className="text-center mb-10 sm:mb-14">
+            <span className="text-[#E1E0CC]/60 text-[10px] sm:text-xs font-mono uppercase tracking-widest block mb-3">
+              PRODUCT WALKTHROUGH
+            </span>
+            <h2 className="text-2xl sm:text-4xl md:text-5xl font-medium tracking-tight text-[#E1E0CC]">
+              See OpportuneAI in Action
+            </h2>
+            <p className="mt-3 text-xs sm:text-sm md:text-base text-gray-400 max-w-2xl mx-auto">
+              Watch how OpportuneAI ranks roles, tailors ATS-ready resumes, uncovers verified founder
+              and recruiter emails, and drafts personalized outreach in seconds.
+            </p>
+          </div>
+
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+            className="relative rounded-2xl md:rounded-[2rem] overflow-hidden border border-[#E1E0CC]/15 bg-[#101010] shadow-2xl"
+          >
+            <div className="flex items-center justify-between px-5 py-3 border-b border-[#E1E0CC]/10 bg-[#141416]">
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#E1E0CC]/25" />
+                <span className="w-2.5 h-2.5 rounded-full bg-[#E1E0CC]/25" />
+                <span className="w-2.5 h-2.5 rounded-full bg-[#E1E0CC]/25" />
+              </div>
+              <span className="text-[11px] font-mono text-[#E1E0CC]/60 inline-flex items-center gap-1.5">
+                <Play className="w-3 h-3 text-[#E1E0CC]" />
+                opportuneai.app — live copilot workflow
+              </span>
+              <span className="text-[10px] font-mono text-gray-500 hidden sm:inline">HD DEMO</span>
+            </div>
+
+            <video
+              src="https://cdn.luckylinux.dev/opportuneai-assets/saas-video.mp4"
+              autoPlay
+              loop
+              muted
+              playsInline
+              controls
+              className="w-full aspect-video object-cover bg-black"
+            />
+          </motion.div>
+        </div>
       </section>
 
       {/* SECTION 3: FEATURES */}
@@ -366,6 +416,145 @@ function LandingPage() {
               <ArrowRight className="w-3.5 h-3.5 transform -rotate-45 transition-transform group-hover/link:translate-x-0.5 group-hover/link:-translate-y-0.5" />
             </Link>
           </motion.div>
+        </div>
+
+        {/* Elite User-Facing Capabilities Grid */}
+        <div className="max-w-7xl mx-auto w-full px-4 mt-20 relative z-10">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+            <div>
+              <span className="text-[#E1E0CC]/60 text-[10px] sm:text-xs font-mono uppercase tracking-widest block mb-2">
+                BUILT FOR SERIOUS CANDIDATES
+              </span>
+              <h3 className="text-2xl sm:text-3xl font-medium text-[#E1E0CC]">
+                Every Elite Feature You Need to Land the Role
+              </h3>
+            </div>
+            <Link
+              to="/auth/sign-up"
+              className="text-xs font-mono uppercase tracking-wider text-[#E1E0CC]/80 hover:text-[#E1E0CC] inline-flex items-center gap-1.5 transition-colors"
+            >
+              <span>Create free account</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {[
+              {
+                num: "01",
+                title: "Two-Stage Hybrid AI Job Matching",
+                desc: "Combines 768-dim semantic vector search with 5-axis scoring across skills, roles, location, remote/relocation preferences, and experience.",
+              },
+              {
+                num: "02",
+                title: "Per-Job Custom Resume Generator",
+                desc: "Generates an ATS-friendly, strictly truthful resume tailored to any listing—complete with tailoring notes, live preview, and PDF, DOCX & TXT downloads.",
+              },
+              {
+                num: "03",
+                title: "Founder, HR & Recruiter Email Finder",
+                desc: "Discovers up to 5 DNS MX-verified decision-maker contacts per company so you can bypass the ATS black hole and reach real humans.",
+              },
+              {
+                num: "04",
+                title: "AI Cold Outreach & Pitch Generator",
+                desc: "Drafts concise 100–160 word cold emails grounded in your resume and custom notes, with one-click copy and pre-filled Gmail / mailto links.",
+              },
+              {
+                num: "05",
+                title: "Multi-Platform Discovery & Enrichment",
+                desc: "Aggregates deduplicated roles from LinkedIn, Naukri, Wellfound, and RemoteOK with clean salary extraction, deadlines, and direct ATS apply URLs.",
+              },
+              {
+                num: "06",
+                title: "Application Pipeline & Smart Alerts",
+                desc: "Track Applied, Interviewing, Offer, and Rejected roles in one dashboard—automatically excluding applied jobs from your feed and alerting on top matches.",
+              },
+            ].map((feature) => (
+              <div
+                key={feature.num}
+                className="rounded-2xl bg-[#161618] border border-[#E1E0CC]/10 p-6 flex flex-col justify-between hover:border-[#E1E0CC]/25 transition-colors"
+              >
+                <div>
+                  <span className="text-[11px] font-mono text-[#E1E0CC]/50">{feature.num}</span>
+                  <h4 className="mt-2 text-base sm:text-lg font-medium text-[#E1E0CC]">
+                    {feature.title}
+                  </h4>
+                  <p className="mt-2 text-xs sm:text-sm text-gray-400 leading-relaxed">
+                    {feature.desc}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION 4: TECHNICAL DOCUMENTATION */}
+      <section className="bg-black py-24 px-6 border-t border-[#E1E0CC]/10 relative z-10">
+        <div className="max-w-7xl mx-auto">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
+            <div>
+              <span className="inline-flex items-center gap-2 text-[#E1E0CC]/70 text-[10px] sm:text-xs font-mono uppercase tracking-widest mb-3">
+                <BookOpen className="w-3.5 h-3.5" />
+                ENGINEERING &amp; ARCHITECTURE
+              </span>
+              <h2 className="text-2xl sm:text-4xl font-medium tracking-tight text-[#E1E0CC]">
+                Technical Documentation
+              </h2>
+              <p className="mt-3 text-xs sm:text-sm md:text-base text-gray-400 max-w-2xl">
+                Explore how we built OpportuneAI under the hood—from vector math and prompt-injection
+                sandboxing to stealth CDP ingestion, Redis caching, and RQ worker queues.
+              </p>
+            </div>
+            <Link
+              to="/documentation"
+              className="group inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#E1E0CC] hover:bg-[#DEDBC8] text-black text-xs sm:text-sm font-medium transition-all w-fit shrink-0"
+            >
+              <span>Explore all docs</span>
+              <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {TECHNICAL_DOCS.map((doc) => (
+              <Link
+                key={doc.slug}
+                to="/documentation/$slug"
+                params={{ slug: doc.slug }}
+                className="group rounded-2xl bg-[#141416] border border-[#E1E0CC]/10 overflow-hidden flex flex-col justify-between hover:border-[#E1E0CC]/30 transition-all"
+              >
+                <div>
+                  <div className="aspect-video w-full overflow-hidden bg-[#111113] border-b border-[#E1E0CC]/10 relative">
+                    <img
+                      src={doc.heroImage}
+                      alt={doc.title}
+                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                      loading="lazy"
+                    />
+                    <span className="absolute top-3 left-3 px-2 py-0.5 rounded bg-black/75 border border-white/10 text-[10px] font-mono text-[#E1E0CC]">
+                      {doc.number} · {doc.category}
+                    </span>
+                  </div>
+                  <div className="p-5">
+                    <h3 className="text-base font-medium text-[#E1E0CC] group-hover:text-white transition-colors">
+                      {doc.title}
+                    </h3>
+                    <p className="mt-2 text-xs text-gray-400 leading-relaxed line-clamp-2">
+                      {doc.summary}
+                    </p>
+                  </div>
+                </div>
+                <div className="px-5 py-3 border-t border-[#E1E0CC]/10 flex items-center justify-between text-xs text-[#E1E0CC]/80">
+                  <span>{doc.readTime}</span>
+                  <span className="inline-flex items-center gap-1 group-hover:text-[#E1E0CC]">
+                    Read architecture
+                    <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
+                  </span>
+                </div>
+              </Link>
+            ))}
+          </div>
         </div>
       </section>
 
