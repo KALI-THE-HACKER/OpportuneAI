@@ -304,3 +304,29 @@ Triggered when the request lacks a valid token or uses an expired token.
 - **Authentication Required**: Yes (Bearer JWT)
 - **Description**: Runs `ContactFinderAgent.find_all()` using DuckDuckGo (`ddgs`), company `/team`/`/about`/`/contact` scraping (httpx + Firecrawl fallback), LLM multi-contact extraction, and `dnspython` MX record verification.
 - **Response (`list[CompanyContactSchema]`)**: Up to 5 discovered Founder, HR, and Recruiter contacts.
+
+---
+
+## 8. Custom Resume Tailoring & Export Endpoints
+
+### 8.1 Tailor Resume for a Specific Job
+- **Endpoint**: `POST /api/resume/tailor`
+- **Authentication Required**: Yes (Bearer JWT)
+- **Content-Type**: `multipart/form-data`
+- **Form Fields**:
+  - `job_id` (required): Job ID (e.g. `42` or `job-42`).
+  - `custom_instructions` (optional, max 2000 chars): Candidate instructions for tailoring focus.
+  - `file` (optional): Previous resume upload (`.pdf`, `.docx`, `.txt`, `.md`, max 5 MB). Falls back to `User.resume_text` when omitted; persists extracted text to the user profile if none was previously stored.
+- **Response (`TailorResumeResponse`)**:
+  - `resume`: Structured `TailoredResume` JSON (`full_name`, `headline`, `contact_line`, `summary`, `skills`, `experience`, `projects`, `education`, `certifications`, `tailoring_notes`).
+  - `plainText`: ATS-friendly plain-text rendering.
+  - `sourceFileName`: Name of the base resume used.
+
+### 8.2 Download Tailored Resume (PDF / DOCX / TXT)
+- **Endpoint**: `POST /api/resume/tailor/download`
+- **Authentication Required**: Yes (Bearer JWT)
+- **Request Body (`TailorDownloadRequest`)**:
+  - `resume`: `TailoredResume` object
+  - `format`: `"pdf" | "docx" | "txt"`
+  - `company` (optional), `job_title` (optional)
+- **Response**: Binary/text file stream with `Content-Disposition: attachment`.

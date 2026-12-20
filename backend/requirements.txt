@@ -20,6 +20,7 @@ langchain==1.7.0
 langchain-google-genai==4.6.0
 langchain-openrouter==0.3.0
 pymupdf==2.2
+python-docx>=1.1.2
 python-multipart==0.0.34
 boto3==1.45.0
 pgvector==0.5.1

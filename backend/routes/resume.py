@@ -6,25 +6,38 @@ Endpoints:
   DELETE /api/resume       — clear all resume fields.
 """
 
+import re
 from datetime import datetime, timezone
+from typing import Literal
 
 from fastapi import (
     APIRouter,
     BackgroundTasks,
     Depends,
     File,
+    Form,
     HTTPException,
+    Response,
     UploadFile,
     status,
 )
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ai.agents.resume_tailor import TailoredResume, generate_tailored_resume
+from ai.providers.factory import get_llm
+from database.models.processed_job import ProcessedJob
 from database.models.user import User
 from database.repositories.activity_repository import ActivityRepository
 from database.repositories.user_repository import UserRepository
 from database.session import get_db
 from resume.extractors.pdf import extract_text_from_pdf
+from resume.extractors.text_extractor import extract_resume_text
+from resume.generators.renderer import (
+    render_resume_docx,
+    render_resume_pdf,
+    render_resume_text,
+)
 from storage.r2 import R2StorageError, resume_storage
 from utils.auth import get_current_user
 from utils.logging_config import get_feature_logger, log_dev
@@ -382,3 +395,167 @@ async def get_resume_download_url(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Resume download service is temporarily unavailable.",
         ) from exc
+
+
+# ---------------------------------------------------------------------------
+# Per-job Custom Resume Tailoring & Export
+# ---------------------------------------------------------------------------
+
+
+class TailorResumeResponse(BaseModel):
+    """Tailored resume JSON + plain-text preview returned to the frontend."""
+
+    resume: TailoredResume
+    plainText: str
+    sourceFileName: str
+
+
+class TailorDownloadRequest(BaseModel):
+    """Request body for rendering a TailoredResume into PDF, DOCX, or TXT."""
+
+    resume: TailoredResume
+    format: Literal["pdf", "docx", "txt"] = "pdf"
+    company: str | None = Field(default=None, max_length=200)
+    job_title: str | None = Field(default=None, max_length=200)
+
+
+def _safe_filename_part(value: str | None, fallback: str) -> str:
+    cleaned = re.sub(r"[^A-Za-z0-9_-]+", "_", (value or "").strip()).strip("_")
+    return cleaned[:40] or fallback
+
+
+@router.post("/api/resume/tailor", response_model=TailorResumeResponse)
+async def tailor_resume_for_job(
+    job_id: str = Form(...),  # noqa: B008
+    custom_instructions: str | None = Form(default=None),  # noqa: B008
+    file: UploadFile | None = File(default=None),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+    db: AsyncSession = Depends(get_db),  # noqa: B008
+) -> TailorResumeResponse:
+    """Generate a tailored custom resume for a specific job.
+
+    Uses the uploaded previous resume (PDF, DOCX, or TXT) if provided, or falls
+    back to the user's already-parsed profile resume (`user.resume_text`).
+    """
+    job_id_str = str(job_id).replace("job-", "").strip()
+    try:
+        numeric_job_id = int(job_id_str)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid job ID format",
+        ) from exc
+
+    processed_job = await db.get(ProcessedJob, numeric_job_id)
+    if not processed_job:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Job not found",
+        )
+
+    source_file_name = user.resume_file_name or "Profile Resume"
+    resume_text = (user.resume_text or "").strip()
+
+    if file is not None and file.filename:
+        file_bytes = await file.read()
+        if len(file_bytes) > MAX_RESUME_SIZE_BYTES:
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail="Resume file exceeds the 5 MB limit.",
+            )
+        try:
+            resume_text = extract_resume_text(
+                file_bytes,
+                filename=file.filename,
+                content_type=file.content_type,
+            )
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=str(exc),
+            ) from exc
+
+        source_file_name = file.filename
+        # If the user did not have a resume on file yet, save the parsed text so
+        # subsequent jobs can reuse it without re-uploading.
+        if not (user.resume_text or "").strip():
+            user.resume_text = resume_text
+            user.resume_file_name = file.filename
+            user.resume_size_kb = max(1, len(file_bytes) // 1024)
+            user.resume_uploaded_at = datetime.utcnow()
+            user.resume_status = "processed"
+            await db.commit()
+
+    if not resume_text:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No previous resume found. Please upload your previous resume (PDF, DOCX, or TXT).",
+        )
+
+    if custom_instructions and len(custom_instructions) > 2000:
+        custom_instructions = custom_instructions[:2000]
+
+    try:
+        llm = get_llm()
+        tailored = await generate_tailored_resume(
+            llm=llm,
+            user=user,
+            job=processed_job,
+            resume_text=resume_text,
+            custom_instructions=custom_instructions,
+        )
+        plain_text = render_resume_text(tailored)
+        return TailorResumeResponse(
+            resume=tailored,
+            plainText=plain_text,
+            sourceFileName=source_file_name,
+        )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.error(
+            "Custom resume generation failed for user_id=%s job_id=%s: %s",
+            user.id,
+            numeric_job_id,
+            exc,
+            exc_info=True,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to generate tailored resume. Please try again.",
+        ) from exc
+
+
+@router.post("/api/resume/tailor/download")
+async def download_tailored_resume(
+    payload: TailorDownloadRequest,
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> Response:
+    """Render a TailoredResume into PDF, DOCX, or plain text for download."""
+    _ = user  # Auth guard verified
+    company_part = _safe_filename_part(payload.company, "Company")
+    role_part = _safe_filename_part(payload.job_title, "Role")
+    base_name = f"Resume_{company_part}_{role_part}"
+
+    if payload.format == "pdf":
+        content = render_resume_pdf(payload.resume)
+        media_type = "application/pdf"
+        ext = "pdf"
+    elif payload.format == "docx":
+        content = render_resume_docx(payload.resume)
+        media_type = (
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        )
+        ext = "docx"
+    else:
+        content = render_resume_text(payload.resume).encode("utf-8")
+        media_type = "text/plain; charset=utf-8"
+        ext = "txt"
+
+    return Response(
+        content=content,
+        media_type=media_type,
+        headers={
+            "Content-Disposition": f'attachment; filename="{base_name}.{ext}"',
+        },
+    )
