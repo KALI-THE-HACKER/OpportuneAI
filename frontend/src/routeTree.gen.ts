@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/app'
+import { Route as DocumentationRouteImport } from './routes/documentation'
 import { Route as AppIndexRouteImport } from './routes/app.index'
 import { Route as AppAdminRouteImport } from './routes/app.admin'
 import { Route as AppAppliedRouteImport } from './routes/app.applied'
@@ -28,6 +29,8 @@ import { Route as AuthResetPasswordRouteImport } from './routes/auth.reset-passw
 import { Route as AuthSignInRouteImport } from './routes/auth.sign-in'
 import { Route as AuthSignUpRouteImport } from './routes/auth.sign-up'
 import { Route as AuthVerifyEmailRouteImport } from './routes/auth.verify-email'
+import { Route as DocumentationIndexRouteImport } from './routes/documentation.index'
+import { Route as DocumentationSlugRouteImport } from './routes/documentation.$slug'
 import { Route as AppJobsIndexRouteImport } from './routes/app.jobs.index'
 import { Route as AppJobsJobIdRouteImport } from './routes/app.jobs.$jobId'
 
@@ -39,6 +42,11 @@ const IndexRoute = IndexRouteImport.update({
 const AppRoute = AppRouteImport.update({
   id: '/app',
   path: '/app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DocumentationRoute = DocumentationRouteImport.update({
+  id: '/documentation',
+  path: '/documentation',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppIndexRoute = AppIndexRouteImport.update({
@@ -126,6 +134,16 @@ const AuthVerifyEmailRoute = AuthVerifyEmailRouteImport.update({
   path: '/auth/verify-email',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DocumentationIndexRoute = DocumentationIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => DocumentationRoute,
+} as any)
+const DocumentationSlugRoute = DocumentationSlugRouteImport.update({
+  id: '/$slug',
+  path: '/$slug',
+  getParentRoute: () => DocumentationRoute,
+} as any)
 const AppJobsIndexRoute = AppJobsIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -140,6 +158,7 @@ const AppJobsJobIdRoute = AppJobsJobIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/app': typeof AppRouteWithChildren
+  '/documentation': typeof DocumentationRouteWithChildren
   '/app/admin': typeof AppAdminRoute
   '/app/applied': typeof AppAppliedRoute
   '/app/dashboard': typeof AppDashboardRoute
@@ -156,7 +175,9 @@ export interface FileRoutesByFullPath {
   '/auth/sign-in': typeof AuthSignInRoute
   '/auth/sign-up': typeof AuthSignUpRoute
   '/auth/verify-email': typeof AuthVerifyEmailRoute
+  '/documentation/$slug': typeof DocumentationSlugRoute
   '/app/': typeof AppIndexRoute
+  '/documentation/': typeof DocumentationIndexRoute
   '/app/jobs/$jobId': typeof AppJobsJobIdRoute
   '/app/jobs/': typeof AppJobsIndexRoute
 }
@@ -177,7 +198,9 @@ export interface FileRoutesByTo {
   '/auth/sign-in': typeof AuthSignInRoute
   '/auth/sign-up': typeof AuthSignUpRoute
   '/auth/verify-email': typeof AuthVerifyEmailRoute
+  '/documentation/$slug': typeof DocumentationSlugRoute
   '/app': typeof AppIndexRoute
+  '/documentation': typeof DocumentationIndexRoute
   '/app/jobs/$jobId': typeof AppJobsJobIdRoute
   '/app/jobs': typeof AppJobsIndexRoute
 }
@@ -185,6 +208,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/app': typeof AppRouteWithChildren
+  '/documentation': typeof DocumentationRouteWithChildren
   '/app/admin': typeof AppAdminRoute
   '/app/applied': typeof AppAppliedRoute
   '/app/dashboard': typeof AppDashboardRoute
@@ -201,7 +225,9 @@ export interface FileRoutesById {
   '/auth/sign-in': typeof AuthSignInRoute
   '/auth/sign-up': typeof AuthSignUpRoute
   '/auth/verify-email': typeof AuthVerifyEmailRoute
+  '/documentation/$slug': typeof DocumentationSlugRoute
   '/app/': typeof AppIndexRoute
+  '/documentation/': typeof DocumentationIndexRoute
   '/app/jobs/$jobId': typeof AppJobsJobIdRoute
   '/app/jobs/': typeof AppJobsIndexRoute
 }
@@ -210,6 +236,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/app'
+    | '/documentation'
     | '/app/admin'
     | '/app/applied'
     | '/app/dashboard'
@@ -226,7 +253,9 @@ export interface FileRouteTypes {
     | '/auth/sign-in'
     | '/auth/sign-up'
     | '/auth/verify-email'
+    | '/documentation/$slug'
     | '/app/'
+    | '/documentation/'
     | '/app/jobs/$jobId'
     | '/app/jobs/'
   fileRoutesByTo: FileRoutesByTo
@@ -247,13 +276,16 @@ export interface FileRouteTypes {
     | '/auth/sign-in'
     | '/auth/sign-up'
     | '/auth/verify-email'
+    | '/documentation/$slug'
     | '/app'
+    | '/documentation'
     | '/app/jobs/$jobId'
     | '/app/jobs'
   id:
     | '__root__'
     | '/'
     | '/app'
+    | '/documentation'
     | '/app/admin'
     | '/app/applied'
     | '/app/dashboard'
@@ -270,7 +302,9 @@ export interface FileRouteTypes {
     | '/auth/sign-in'
     | '/auth/sign-up'
     | '/auth/verify-email'
+    | '/documentation/$slug'
     | '/app/'
+    | '/documentation/'
     | '/app/jobs/$jobId'
     | '/app/jobs/'
   fileRoutesById: FileRoutesById
@@ -278,6 +312,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRoute: typeof AppRouteWithChildren
+  DocumentationRoute: typeof DocumentationRouteWithChildren
   AuthCallbackRoute: typeof AuthCallbackRoute
   AuthForgotPasswordRoute: typeof AuthForgotPasswordRoute
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute
@@ -300,6 +335,13 @@ declare module '@tanstack/react-router' {
       path: '/app'
       fullPath: '/app'
       preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/documentation': {
+      id: '/documentation'
+      path: '/documentation'
+      fullPath: '/documentation'
+      preLoaderRoute: typeof DocumentationRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/app/': {
@@ -421,6 +463,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthVerifyEmailRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/documentation/': {
+      id: '/documentation/'
+      path: '/'
+      fullPath: '/documentation/'
+      preLoaderRoute: typeof DocumentationIndexRouteImport
+      parentRoute: typeof DocumentationRoute
+    }
+    '/documentation/$slug': {
+      id: '/documentation/$slug'
+      path: '/$slug'
+      fullPath: '/documentation/$slug'
+      preLoaderRoute: typeof DocumentationSlugRouteImport
+      parentRoute: typeof DocumentationRoute
+    }
     '/app/jobs/': {
       id: '/app/jobs/'
       path: '/'
@@ -481,9 +537,24 @@ const AppRouteChildren: AppRouteChildren = {
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
+interface DocumentationRouteChildren {
+  DocumentationSlugRoute: typeof DocumentationSlugRoute
+  DocumentationIndexRoute: typeof DocumentationIndexRoute
+}
+
+const DocumentationRouteChildren: DocumentationRouteChildren = {
+  DocumentationSlugRoute: DocumentationSlugRoute,
+  DocumentationIndexRoute: DocumentationIndexRoute,
+}
+
+const DocumentationRouteWithChildren = DocumentationRoute._addFileChildren(
+  DocumentationRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRoute: AppRouteWithChildren,
+  DocumentationRoute: DocumentationRouteWithChildren,
   AuthCallbackRoute: AuthCallbackRoute,
   AuthForgotPasswordRoute: AuthForgotPasswordRoute,
   AuthResetPasswordRoute: AuthResetPasswordRoute,

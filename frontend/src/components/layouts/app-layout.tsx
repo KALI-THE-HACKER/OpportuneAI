@@ -15,6 +15,7 @@ import {
   Menu,
   X,
   ChevronRight,
+  BookOpen,
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { Logo } from "@/components/shared/logo";
@@ -34,6 +35,7 @@ const NAV = [
   { to: "/app/resume", label: "Resume", icon: FileText },
   { to: "/app/profile", label: "Profile", icon: User },
   { to: "/app/notifications", label: "Notifications", icon: Bell },
+  { to: "/documentation", label: "Documentation", icon: BookOpen },
   { to: "/app/settings", label: "Settings", icon: Settings },
   { to: "/app/admin", label: "Admin", icon: ShieldCheck, adminOnly: true },
 ] as const;

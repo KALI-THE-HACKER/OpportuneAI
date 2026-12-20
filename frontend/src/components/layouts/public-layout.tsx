@@ -9,6 +9,12 @@ export function PublicLayout() {
         <div className="max-w-6xl mx-auto px-6 h-14 flex items-center justify-between">
           <Logo />
           <div className="flex items-center gap-3">
+            <Link
+              to="/documentation"
+              className="h-8 px-3 inline-flex items-center text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
+            >
+              Documentation
+            </Link>
             <ThemeToggle />
             <Link
               to="/auth/sign-in"
