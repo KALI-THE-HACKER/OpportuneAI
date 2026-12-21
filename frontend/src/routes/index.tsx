@@ -280,6 +280,51 @@ function LandingPage() {
         </div>
       </section>
 
+      {/* SECTION 2.6: JOB PAGE PREVIEW IN MACOS WINDOW CANVAS */}
+      <section className="bg-black pb-20 sm:pb-28 px-6 relative overflow-hidden">
+        <div className="max-w-6xl mx-auto relative z-10">
+          <div className="text-center mb-10 sm:mb-14">
+            <span className="text-[#E1E0CC]/60 text-[10px] sm:text-xs font-mono uppercase tracking-widest block mb-3">
+              JOB INTELLIGENCE
+            </span>
+            <h2 className="text-2xl sm:text-4xl md:text-5xl font-medium tracking-tight text-[#E1E0CC]">
+              Every Role, Deeply Analyzed
+            </h2>
+            <p className="mt-3 text-xs sm:text-sm md:text-base text-gray-400 max-w-2xl mx-auto">
+              Semantic match scoring, skill-gap breakdown, MX-verified founder and recruiter
+              contacts, and one-click tailored resumes — all in a single workspace.
+            </p>
+          </div>
+
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+            className="relative rounded-2xl md:rounded-[2rem] overflow-hidden border border-[#E1E0CC]/15 bg-[#101010] shadow-2xl"
+          >
+            <div className="flex items-center justify-between px-5 py-3 border-b border-[#E1E0CC]/10 bg-[#141416]">
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#FF5F56]/85" />
+                <span className="w-2.5 h-2.5 rounded-full bg-[#FFBD2E]/85" />
+                <span className="w-2.5 h-2.5 rounded-full bg-[#27C93F]/85" />
+              </div>
+              <span className="text-[11px] font-mono text-[#E1E0CC]/60 truncate px-3">
+                opportuneai.luckylinux.dev/app/jobs/staff-ai-systems-engineer
+              </span>
+              <span className="text-[10px] font-mono text-gray-500 hidden sm:inline">JOB VIEW</span>
+            </div>
+
+            <img
+              src="/job-page-preview.png"
+              alt="OpportuneAI Job Intelligence Page"
+              loading="lazy"
+              className="w-full h-auto block bg-[#0a0a0f]"
+            />
+          </motion.div>
+        </div>
+      </section>
+
       {/* SECTION 3: FEATURES */}
       <section
         id="features"
