@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowRight, BookOpen, Check, Github, Play } from "lucide-react";
 import { motion, useInView } from "framer-motion";
 import { useEffect, useRef } from "react";
@@ -8,6 +8,8 @@ import {
   ScrollRevealText,
 } from "@/components/shared/words-pull-up";
 import { TECHNICAL_DOCS } from "@/data/documentation";
+import { useAuth } from "@/hooks/use-auth";
+import { OpportuneLoader } from "@/components/shared/opportune-loader";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -29,10 +31,18 @@ export const Route = createFileRoute("/")({
 });
 
 function LandingPage() {
+  const { isAuthenticated, isLoading: isAuthLoading } = useAuth();
+  const navigate = useNavigate();
   const gridRef = useRef<HTMLDivElement>(null);
   const isGridInView = useInView(gridRef, { once: true, margin: "-100px" });
   const saasVideoRef = useRef<HTMLVideoElement>(null);
   const isSaasVideoInView = useInView(saasVideoRef, { amount: 0.35 });
+
+  useEffect(() => {
+    if (!isAuthLoading && isAuthenticated) {
+      void navigate({ to: "/app/dashboard", replace: true });
+    }
+  }, [isAuthenticated, isAuthLoading, navigate]);
 
   useEffect(() => {
     const video = saasVideoRef.current;
@@ -55,6 +65,10 @@ function LandingPage() {
       className: "font-normal text-[#E1E0CC]",
     },
   ];
+
+  if (!isAuthLoading && isAuthenticated) {
+    return <OpportuneLoader fullScreen label="Opening your dashboard…" />;
+  }
 
   return (
     <div className="min-h-screen bg-black text-[#E1E0CC] flex flex-col relative select-none">

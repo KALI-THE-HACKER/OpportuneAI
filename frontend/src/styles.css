@@ -239,6 +239,27 @@
   }
 }
 
+@keyframes opportune-breathe {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.72;
+    transform: scale(0.97);
+  }
+}
+
+@keyframes opportune-bar {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
 /* ──────────────────────────────────────────────────────────────
    BASE LAYER
 ────────────────────────────────────────────────────────────── */

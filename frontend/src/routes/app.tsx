@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import { userApi } from "@/lib/api/user";
 import { AppLayout, AppLayoutLoading } from "@/components/layouts/app-layout";
+import { OpportuneLoader } from "@/components/shared/opportune-loader";
 import { isProfileIncomplete, isResumeIncomplete } from "@/lib/utils/onboarding";
 
 export const Route = createFileRoute("/app")({
@@ -52,7 +53,12 @@ function AuthGate() {
     }
   }, [currentUser, isAuthenticated, isFetchingUser, pathname, navigate]);
 
-  if (isFetchingUser || (isAuthenticated && !currentUser)) return <AppLayoutLoading />;
+  if (isFetchingUser || (isAuthenticated && !currentUser)) {
+    if (pathname === "/app/dashboard") {
+      return <OpportuneLoader fullScreen label="Loading your workspace…" />;
+    }
+    return <AppLayoutLoading />;
+  }
   if (!isAuthenticated)
     return <Navigate to="/auth/sign-in" search={{ redirect: pathname }} replace />;
   return <AppLayout />;
