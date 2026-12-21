@@ -1,5 +1,5 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, BookOpen, Check, Play } from "lucide-react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { ArrowRight, BookOpen, Check, Github, Play } from "lucide-react";
 import { motion, useInView } from "framer-motion";
 import { useEffect, useRef } from "react";
 import {
@@ -8,6 +8,8 @@ import {
   ScrollRevealText,
 } from "@/components/shared/words-pull-up";
 import { TECHNICAL_DOCS } from "@/data/documentation";
+import { useAuth } from "@/hooks/use-auth";
+import { OpportuneLoader } from "@/components/shared/opportune-loader";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -29,10 +31,18 @@ export const Route = createFileRoute("/")({
 });
 
 function LandingPage() {
+  const { isAuthenticated, isLoading: isAuthLoading } = useAuth();
+  const navigate = useNavigate();
   const gridRef = useRef<HTMLDivElement>(null);
   const isGridInView = useInView(gridRef, { once: true, margin: "-100px" });
   const saasVideoRef = useRef<HTMLVideoElement>(null);
   const isSaasVideoInView = useInView(saasVideoRef, { amount: 0.35 });
+
+  useEffect(() => {
+    if (!isAuthLoading && isAuthenticated) {
+      void navigate({ to: "/app/dashboard", replace: true });
+    }
+  }, [isAuthenticated, isAuthLoading, navigate]);
 
   useEffect(() => {
     const video = saasVideoRef.current;
@@ -55,6 +65,10 @@ function LandingPage() {
       className: "font-normal text-[#E1E0CC]",
     },
   ];
+
+  if (!isAuthLoading && isAuthenticated) {
+    return <OpportuneLoader fullScreen label="Opening your dashboard…" />;
+  }
 
   return (
     <div className="min-h-screen bg-black text-[#E1E0CC] flex flex-col relative select-none">
@@ -107,6 +121,13 @@ function LandingPage() {
                 Docs
               </Link>
               <Link
+                to="/about"
+                style={{ color: "rgba(225, 224, 204, 0.8)" }}
+                className="text-[10px] sm:text-xs md:text-sm font-medium tracking-wide uppercase transition-colors hover:!text-[#E1E0CC]"
+              >
+                About
+              </Link>
+              <Link
                 to="/auth/sign-in"
                 style={{ color: "rgba(225, 224, 204, 0.8)" }}
                 className="text-[10px] sm:text-xs md:text-sm font-medium tracking-wide uppercase transition-colors hover:!text-[#E1E0CC]"
@@ -152,6 +173,7 @@ function LandingPage() {
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.8, delay: 0.7, ease: [0.16, 1, 0.3, 1] }}
+                  className="flex flex-wrap items-center gap-3"
                 >
                   <Link
                     to="/auth/sign-up"
@@ -162,6 +184,16 @@ function LandingPage() {
                       <ArrowRight className="w-4 h-4 sm:w-5 sm:h-5 text-[#E1E0CC]" />
                     </div>
                   </Link>
+
+                  <a
+                    href="https://github.com/KALI-THE-HACKER/OpportuneAI"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="group flex items-center gap-2.5 px-5 py-3 rounded-full border border-[#E1E0CC]/25 bg-black/50 backdrop-blur-md hover:bg-[#E1E0CC]/10 hover:border-[#E1E0CC]/50 text-[#E1E0CC] font-medium text-sm sm:text-base transition-all duration-300 shrink-0"
+                  >
+                    <span>Open Source</span>
+                    <Github className="w-4 h-4 sm:w-5 sm:h-5 transition-transform duration-300 group-hover:scale-110" />
+                  </a>
                 </motion.div>
               </div>
             </div>
@@ -243,6 +275,51 @@ function LandingPage() {
               controls
               preload="metadata"
               className="w-full aspect-video object-cover bg-black"
+            />
+          </motion.div>
+        </div>
+      </section>
+
+      {/* SECTION 2.6: JOB PAGE PREVIEW IN MACOS WINDOW CANVAS */}
+      <section className="bg-black pb-20 sm:pb-28 px-6 relative overflow-hidden">
+        <div className="max-w-6xl mx-auto relative z-10">
+          <div className="text-center mb-10 sm:mb-14">
+            <span className="text-[#E1E0CC]/60 text-[10px] sm:text-xs font-mono uppercase tracking-widest block mb-3">
+              JOB INTELLIGENCE
+            </span>
+            <h2 className="text-2xl sm:text-4xl md:text-5xl font-medium tracking-tight text-[#E1E0CC]">
+              Every Role, Deeply Analyzed
+            </h2>
+            <p className="mt-3 text-xs sm:text-sm md:text-base text-gray-400 max-w-2xl mx-auto">
+              Semantic match scoring, skill-gap breakdown, MX-verified founder and recruiter
+              contacts, and one-click tailored resumes — all in a single workspace.
+            </p>
+          </div>
+
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+            className="relative rounded-2xl md:rounded-[2rem] overflow-hidden border border-[#E1E0CC]/15 bg-[#101010] shadow-2xl"
+          >
+            <div className="flex items-center justify-between px-5 py-3 border-b border-[#E1E0CC]/10 bg-[#141416]">
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#FF5F56]/85" />
+                <span className="w-2.5 h-2.5 rounded-full bg-[#FFBD2E]/85" />
+                <span className="w-2.5 h-2.5 rounded-full bg-[#27C93F]/85" />
+              </div>
+              <span className="text-[11px] font-mono text-[#E1E0CC]/60 truncate px-3">
+                opportuneai.luckylinux.dev/app/jobs/staff-ai-systems-engineer
+              </span>
+              <span className="text-[10px] font-mono text-gray-500 hidden sm:inline">JOB VIEW</span>
+            </div>
+
+            <img
+              src="/job-page-preview.png"
+              alt="OpportuneAI Job Intelligence Page"
+              loading="lazy"
+              className="w-full h-auto block bg-[#0a0a0f]"
             />
           </motion.div>
         </div>
@@ -581,15 +658,18 @@ function LandingPage() {
               OPPORTUNEAI
             </span>
             <nav className="flex gap-4 text-xs font-medium text-gray-500">
-              <a href="#" className="hover:text-[#E1E0CC] transition-colors">
+              <Link to="/privacy" className="hover:text-[#E1E0CC] transition-colors">
                 Privacy
-              </a>
-              <a href="#" className="hover:text-[#E1E0CC] transition-colors">
+              </Link>
+              <Link to="/terms" className="hover:text-[#E1E0CC] transition-colors">
                 Terms
-              </a>
-              <a href="#" className="hover:text-[#E1E0CC] transition-colors">
+              </Link>
+              <Link to="/security" className="hover:text-[#E1E0CC] transition-colors">
                 Security
-              </a>
+              </Link>
+              <Link to="/about" className="hover:text-[#E1E0CC] transition-colors">
+                About
+              </Link>
             </nav>
           </div>
           <div className="text-[10px] text-gray-500 font-medium tracking-wide uppercase">

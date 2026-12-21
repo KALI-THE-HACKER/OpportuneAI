@@ -19,6 +19,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
 import { JobCard } from "@/components/shared/job-card";
 import { LoadingState, ErrorState } from "@/components/shared/state-views";
+import { OpportuneLoader } from "@/components/shared/opportune-loader";
 import { timeAgo } from "@/lib/format";
 import { safeNumber, safeRound } from "@/lib/utils";
 
@@ -87,6 +88,16 @@ function DashboardPage() {
     qc.invalidateQueries({ queryKey: ["feed"] });
     qc.invalidateQueries({ queryKey: ["saved"] });
     qc.invalidateQueries({ queryKey: ["notifications"] });
+  }
+
+  const isDashboardLoading =
+    recs.isLoading ||
+    apps.isLoading ||
+    notifs.isLoading ||
+    (user?.role === "admin" && stats.isLoading);
+
+  if (isDashboardLoading) {
+    return <OpportuneLoader label="Loading your dashboard…" />;
   }
 
   const firstName = user?.name?.split(" ")[0] ?? "there";

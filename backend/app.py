@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from config.settings import settings
 from routes.admin import router as admin_router
 from routes.applications import router as applications_router
 from routes.auth import router as auth_router
@@ -41,11 +42,16 @@ async def lifespan(app: FastAPI):
 
 
 # Create FastAPI instance with lifespan
+is_production = settings.env.strip().lower() in {"production", "prod"}
+
 app = FastAPI(
     title="OpportuneAI API",
     description="Backend API for OpportuneAI with Admin Control Plane",
     version="0.2.0",
     lifespan=lifespan,
+    docs_url=None if is_production else "/docs",
+    redoc_url=None if is_production else "/redoc",
+    openapi_url=None if is_production else "/openapi.json",
 )
 
 # Add CORS middleware
