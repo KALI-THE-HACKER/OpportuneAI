@@ -1,3 +1,4 @@
+import asyncio
 import re
 from pathlib import Path
 
@@ -47,14 +48,16 @@ class NaukriProvider(BaseProvider):
             for location in locations:
                 logger.info(f"[Naukri] Scraping Naukri for location='{location}'...")
                 jobs.extend(
-                    scrape_naukri_jobs(
+                    await asyncio.to_thread(
+                        scrape_naukri_jobs,
                         job_title=role,
                         location=location,
                         headless=True,
                     )
                 )
         else:
-            jobs = scrape_naukri_jobs(
+            jobs = await asyncio.to_thread(
+                scrape_naukri_jobs,
                 job_title=role,
                 headless=True,
             )

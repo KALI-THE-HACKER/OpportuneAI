@@ -5,7 +5,7 @@ import re
 from typing import Any, Dict, List, Optional
 
 from dotenv import load_dotenv
-from firecrawl import V1FirecrawlApp
+from firecrawl import FirecrawlApp
 
 from utils.logging_config import get_feature_logger, log_dev, log_dev_error
 
@@ -44,8 +44,8 @@ def scrape_wellfound_jobs(
     )
 
     try:
-        app = V1FirecrawlApp(api_key=api_key)
-        result = app.scrape_url(
+        app = FirecrawlApp(api_key=api_key)
+        result = app.scrape(
             url,
             formats=["markdown"],
             timeout=30000,

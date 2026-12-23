@@ -1,3 +1,4 @@
+import asyncio
 from pathlib import Path
 
 import yaml
@@ -31,7 +32,8 @@ async def scrape_jobs():
                 f"[Wellfound] Failed to read config.yml ({e}), using defaults"
             )
 
-    return scrape_wellfound_jobs(
+    return await asyncio.to_thread(
+        scrape_wellfound_jobs,
         job_title=role,
         location=location,
     )

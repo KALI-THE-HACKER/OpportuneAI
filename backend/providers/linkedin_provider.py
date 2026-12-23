@@ -1,3 +1,4 @@
+import asyncio
 from pathlib import Path
 
 import yaml
@@ -54,7 +55,8 @@ async def scrape_jobs():
     locations = scraper_config.get("locations", ["India"])
     limit = scraper_config.get("limit", 20)
 
-    scraped_data = scrape_linkedin_jobs(
+    scraped_data = await asyncio.to_thread(
+        scrape_linkedin_jobs,
         job_title=job_title,
         locations=locations,
         job_type=job_type if job_type else None,
