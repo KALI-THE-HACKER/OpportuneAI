@@ -264,14 +264,12 @@ async def _scrape_company_pages(domain: str) -> list[str]:
             domain,
         )
         try:
-            from firecrawl import V1FirecrawlApp
+            from firecrawl import FirecrawlApp
 
-            app = V1FirecrawlApp(api_key=api_key)
+            app = FirecrawlApp(api_key=api_key)
             for url in candidate_urls[:2]:
                 try:
-                    res = await asyncio.to_thread(
-                        app.scrape_url, url, formats=["markdown"]
-                    )
+                    res = await asyncio.to_thread(app.scrape, url, formats=["markdown"])
                     markdown = getattr(res, "markdown", None) or (
                         res.get("markdown") if isinstance(res, dict) else None
                     )

@@ -366,3 +366,61 @@ def test_dev_mode_logging_and_error_classification():
         context={"provider": "test"},
         logger_name="ingestion",
     )
+
+
+def test_wellfound_scraper_uses_firecrawl_v2(monkeypatch):
+    """Test Wellfound scraper calls FirecrawlApp.scrape (v2) instead of deprecated v1."""
+    from scrapers.wellfound_scraper import scrape_wellfound_jobs
+
+    monkeypatch.setenv("FIRECRAWL_API_KEY", "fc-test-key")
+
+    mock_doc = MagicMock()
+    mock_doc.markdown = (
+        "[Linear](https://wellfound.com/company/linear)\n"
+        "[Software Engineer Intern](https://wellfound.com/jobs/112233)\n"
+        "India\n"
+    )
+    mock_app = MagicMock()
+    mock_app.scrape.return_value = mock_doc
+
+    with patch("scrapers.wellfound_scraper.FirecrawlApp", return_value=mock_app) as cls:
+        jobs = scrape_wellfound_jobs(
+            job_title="Software Engineer Intern", location="India"
+        )
+
+    cls.assert_called_once_with(api_key="fc-test-key")
+    mock_app.scrape.assert_called_once_with(
+        "https://wellfound.com/role/l/software-engineer-intern/india",
+        formats=["markdown"],
+        timeout=30000,
+    )
+    assert len(jobs) == 1
+    assert jobs[0]["title"] == "Software Engineer Intern"
+
+
+@pytest.mark.anyio
+async def test_sync_scrapers_run_outside_event_loop():
+    """Test Naukri and LinkedIn providers offload sync scrapers to a worker thread."""
+    import asyncio
+
+    def _assert_no_running_loop(*args, **kwargs):
+        with pytest.raises(RuntimeError):
+            asyncio.get_running_loop()
+        return []
+
+    def _assert_no_running_loop_linkedin(*args, **kwargs):
+        with pytest.raises(RuntimeError):
+            asyncio.get_running_loop()
+        return {"jobs": [], "total_jobs": 0, "errors": []}
+
+    with patch(
+        "providers.naukri_provider.scrape_naukri_jobs",
+        side_effect=_assert_no_running_loop,
+    ):
+        assert await NaukriProvider().fetch_jobs() == []
+
+    with patch(
+        "providers.linkedin_provider.scrape_linkedin_jobs",
+        side_effect=_assert_no_running_loop_linkedin,
+    ):
+        assert await LinkedInProvider().fetch_jobs() == []
