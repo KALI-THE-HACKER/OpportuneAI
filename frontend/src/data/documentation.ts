@@ -35,15 +35,15 @@ export const TECHNICAL_DOCS: TechnicalDoc[] = [
   {
     slug: "hybrid-ai-job-matching",
     number: "01",
-    title: "Two-Stage Hybrid AI Job Matching Engine",
-    shortTitle: "Hybrid AI Job Matching",
+    title: "How Does OpportuneAI Generate Your Feed?",
+    shortTitle: "How Your Feed Is Generated",
     category: "Search & Ranking",
-    readTime: "7 min read",
+    readTime: "8 min read",
     heroImage: "https://cdn.luckylinux.dev/opportuneai-assets/hybrid-matching.jpg",
     summary:
-      "How OpportuneAI combines 768-dimensional pgvector semantic retrieval with a deterministic 5-axis ScoringEngine and Redis-backed zero-N+1 pagination.",
+      "How OpportuneAI builds your personalized job feed using 768-dimensional pgvector semantic matching, a 5-axis ScoringEngine, and real-time updates driven by your job and platform interactions.",
     problemStatement:
-      "Pure keyword search misses semantic equivalence (e.g., 'FastAPI + PostgreSQL' vs. 'Python Backend Engineer'), while pure vector similarity ignores hard candidate constraints like location, seniority, or employment type. Running an LLM scorer over thousands of jobs per request is also far too slow and expensive.",
+      "Pure keyword search misses semantic equivalence (e.g., 'FastAPI + PostgreSQL' vs. 'Python Backend Engineer'), while pure vector similarity ignores hard candidate constraints like location, seniority, or employment type. Running an LLM scorer over thousands of jobs per request is also far too slow and expensive—and a static feed quickly goes stale as you apply to roles, save listings, or update your resume.",
     keyMetrics: [
       { label: "Vector Dimensions", value: "768 (Gemini)" },
       { label: "Stage 1 Candidate Pool", value: "Top 200" },
@@ -55,6 +55,8 @@ export const TECHNICAL_DOCS: TechnicalDoc[] = [
       "backend/services/scoring.py",
       "backend/ai/embeddings/canonical.py",
       "backend/services/user_embedding_service.py",
+      "backend/routes/events.py",
+      "backend/routes/applications.py",
     ],
     sections: [
       {
@@ -141,11 +143,45 @@ EXPERIENCE_WEIGHT = 10.0
       },
       {
         id: "redis-cache-and-invalidation",
-        heading: "Zero-N+1 Feed Caching & Event-Driven Invalidation",
+        heading: "Zero-N+1 Feed Caching & Cold-Start Fallback",
         paragraphs: [
           "Once ranked, FeedService caches the ordered array of job IDs in Redis under feed:user:{user_id} with a 1-hour TTL. Paginated requests slice the cached ID list and execute a single PostgreSQL batch query (WHERE id IN (...)), then re-sort in memory to preserve exact rank order.",
-          "For cold-start users without profile or resume vectors, the engine bypasses Stage 1 and falls back to deterministic quality scoring based on recency, salary transparency, and metadata completeness. Any profile edit, resume parse/deletion, or job interaction (save, apply, dismiss) immediately invalidates the Redis key and refreshes the user's preference vector.",
+          "For cold-start users without profile or resume vectors, the engine bypasses Stage 1 and falls back to deterministic quality scoring based on recency, salary transparency, and metadata completeness.",
         ],
+      },
+      {
+        id: "feed-updates-from-interactions",
+        heading: "How Your Feed Updates From Job & Platform Interactions",
+        paragraphs: [
+          "Your feed is not a static list—it continuously adapts as you interact with job postings and update your profile across the platform. OpportuneAI splits these updates into two fast paths: job-level interaction events and profile/resume preference re-vectorization.",
+          "Whenever you interact with a job—such as applying, saving, unsaving, dismissing, or marking a role as not interested—the event router (POST /api/v1/events/jobs) and application tracker (/api/v1/applications) update your feed state immediately:",
+        ],
+        bullets: [
+          "Applying to a Job (apply): Immediately adds the job ID to the Redis set user:{user_id}:applied_jobs and records the application in PostgreSQL. On your next feed load (or recomputation), applied jobs are automatically filtered out so you never see roles you have already applied to. Removing an application reverses this.",
+          "Saving, Dismissing, or Marking Not Interested (save, unsave, dismiss, not_interested): Immediately deletes your cached feed key (feed:user:{user_id}) in Redis so the next feed fetch rebuilds your ranked list cleanly, while save and apply actions also log entries in your activity timeline.",
+          "Platform & Profile Updates (skills, target roles, locations, relocation, work mode, experience): Editing your profile immediately triggers UserEmbeddingService.sync_user_preference_embedding(), which rebuilds your canonical preference text, generates a new 768-dimensional Gemini vector, saves it to PostgreSQL, and invalidates your Redis feed cache.",
+          "Resume Uploads, Parsing & Deletions: Uploading or parsing a resume merges extracted skills into your preference text and re-embeds your profile asynchronously via the background worker—causing your very next feed request to run fresh pgvector semantic retrieval and 5-axis ScoringEngine reranking.",
+        ],
+        codeBlock: {
+          language: "python",
+          filename: "backend/routes/events.py & user_embedding_service.py",
+          code: `# 1. Job Interaction Path (POST /api/v1/events/jobs):
+if body.event_type in {"save", "unsave", "apply", "dismiss", "not_interested"}:
+    if body.event_type == "apply":
+        redis_client.sadd(f"user:{_user.id}:applied_jobs", str(body.job_id))
+    else:
+        redis_client.delete(f"feed:user:{_user.id}")
+
+# 2. Platform / Profile / Resume Path (UserEmbeddingService):
+embedding = await self.embedding_service.aembed_text(canonical_text)
+user.preference_embedding = embedding
+await self.db.commit()
+FeedService(self.db).invalidate_feed(user.id)  # Next fetch recomputes Stage 1 + 2`,
+        },
+        callout: {
+          title: "Immediate Feedback Without Stale Feeds",
+          body: "By combining instant Redis cache invalidation and applied-job set filtering with asynchronous 768-dimensional preference re-embedding, any change to your resume, preferences, or application status takes effect on your very next feed load.",
+        },
       },
     ],
   },
